@@ -20,7 +20,6 @@ function assert(condition: unknown, message: string) {
 }
 
 function makePdf(lines: string[]): Uint8Array {
-  const text = lines.map((line, index) => (index === 0 ? line : `0 -18 Td\n(${line}) Tj`)).join('\n')
   const stream = `BT\n/F1 12 Tf\n72 720 Td\n(${lines[0]}) Tj\n${lines
     .slice(1)
     .map((line) => `0 -18 Td\n(${line}) Tj`)
@@ -51,16 +50,18 @@ function makePdf(lines: string[]): Uint8Array {
 
   body += xref
   body += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`
-  void text
   return new TextEncoder().encode(body)
 }
 
-function makeZipWithoutDocumentXml(): Uint8Array {
-  // Empty ZIP end-of-central-directory. Magic PK, but not a DOCX.
-  return Uint8Array.from([
-    0x50, 0x4b, 0x05, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-  ])
+function makeDocxLike(): Uint8Array {
+  const xml = new TextEncoder().encode('word/document.xml')
+  const bytes = new Uint8Array(4 + xml.byteLength)
+  bytes[0] = 0x50
+  bytes[1] = 0x4b
+  bytes[2] = 0x03
+  bytes[3] = 0x04
+  bytes.set(xml, 4)
+  return bytes
 }
 
 async function main() {
@@ -70,7 +71,7 @@ async function main() {
     'Stage 3: Coating application',
     'Stage 4: Inspection and handover',
   ])
-  const pdfPath = join(tmpdir(), 'shico-phase4-methodology.pdf')
+  const pdfPath = join(tmpdir(), 'shico-phase5-methodology.pdf')
   writeFileSync(pdfPath, pdf)
 
   assert(detectMethodologyKind(pdf) === 'pdf', 'real PDF must pass the type check')
@@ -86,10 +87,10 @@ async function main() {
   const renamed = new TextEncoder().encode('this is not a pdf')
   assert(detectMethodologyKind(renamed) === null, 'renamed non-PDF must be rejected')
 
-  const fakeZip = makeZipWithoutDocumentXml()
-  assert(detectMethodologyKind(fakeZip) === null, 'zip without word/document.xml must be rejected')
+  const docxLike = makeDocxLike()
+  assert(detectMethodologyKind(docxLike) === null, 'DOCX must be rejected')
 
-  const text = await extractMethodologyText(pdf, 'pdf')
+  const text = await extractMethodologyText(pdf)
   assert(/Site establishment/i.test(text), 'PDF text extraction must include stage 1')
   assert(/Inspection and handover/i.test(text), 'PDF text extraction must include stage 4')
 

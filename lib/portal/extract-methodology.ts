@@ -1,18 +1,16 @@
-import mammoth from 'mammoth'
 import { extractText, getDocumentProxy } from 'unpdf'
 import { detectMethodologyKind, type MethodologyKind } from './methodology-file'
 
 const MAX_PDF_PAGES = 40
 
-export async function extractMethodologyText(
-  bytes: Uint8Array,
-  kind: MethodologyKind,
-): Promise<string> {
-  if (kind === 'pdf') {
-    return extractPdf(bytes)
+export async function extractMethodologyText(bytes: Uint8Array): Promise<string> {
+  const kind = classifyMethodologyBytes(bytes)
+
+  if (kind !== 'pdf') {
+    throw new Error('methodology file rejected')
   }
 
-  return extractDocx(bytes)
+  return extractPdf(bytes)
 }
 
 export function classifyMethodologyBytes(bytes: Uint8Array): MethodologyKind {
@@ -35,9 +33,4 @@ async function extractPdf(bytes: Uint8Array): Promise<string> {
 
   const extracted = await extractText(pdf, { mergePages: true })
   return extracted.text
-}
-
-async function extractDocx(bytes: Uint8Array): Promise<string> {
-  const result = await mammoth.extractRawText({ buffer: Buffer.from(bytes) })
-  return result.value ?? ''
 }

@@ -1,12 +1,5 @@
 import { createJob } from "@/app/portal/admin/actions";
-import { JOB_TYPES } from "@/lib/portal/job-input";
-
-const JOB_TYPE_LABELS: Record<(typeof JOB_TYPES)[number], string> = {
-  epoxy: "Epoxy flooring",
-  waterproofing: "Roof waterproofing",
-  tender: "Construction tender",
-  other: "Other",
-};
+import { JOB_TYPE_LABELS, JOB_TYPES } from "@/lib/portal/job-input";
 
 export default function NewJobPage({
   searchParams,

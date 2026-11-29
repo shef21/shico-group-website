@@ -3,7 +3,8 @@
 Phase 1 added the database migration, Supabase clients, and session refresh.
 Phase 2 adds login, the auth callback, the privacy notice, role routing, and
 the staff MFA gate. Phase 3 adds admin job create and client invite. Phase 4
-adds methodology upload, mock parse, the stage editor, and publish.
+adds methodology upload, mock parse, the stage editor, and publish. Phase 5
+adds the client job list and job detail.
 
 The migration file is in the repo. It has not been applied to a hosted Supabase project.
 
@@ -77,14 +78,15 @@ Replace the email with the staff address. The SQL editor runs as postgres, so `a
 
 ## Access rules
 
-- Clients can read only their own jobs when the status is `active` or `completed`, and the stages on those jobs. They cannot write.
+- Clients can read only their own jobs when the status is `active` or `completed`, and the stages on those jobs. They cannot write. RLS uses `private.owns_job()`. The client pages also filter by `client_user_id` and those statuses on the server. Unknown or not-owned job IDs return 404. Drafts are never listed.
 - `jobs.notes_internal` is not granted to `anon` or `authenticated`. Selecting it with the user key fails. Staff read and write it later through the service role, after a server-side admin check.
 - A client who can read a job can also read `methodology_path`. They still cannot download the file. The `methodologies` bucket is private, and only an admin can read, upload, or delete objects there.
 - `jobs.methodology_path` is the object name in that bucket. Do not delete from `storage.objects` in SQL. The admin job-delete server action (`deleteJob`) checks admin on the server, deletes the `jobs` row, then removes that object with the service-role client. If file removal fails, it is logged and the job row stays deleted.
 - Staff create jobs at `/portal/admin/jobs/new`. The job number is generated on the server. Jobs stay `draft` until an explicit publish action.
 - Staff invite clients from the job page. Existing users are paged through `auth.admin.listUsers` (never `profiles.email`) and linked only when `email_confirmed_at` is set. Lookup errors fail closed. New users get `inviteUserByEmail`. The invite `redirectTo` is `${SITE_URL}/portal/auth/callback`. The invite email template should use `{{ .SiteURL }}/portal/auth/callback?token_hash={{ .TokenHash }}&type=invite`.
-- Staff upload a methodology PDF or DOCX from the admin browser straight into the private `methodologies` bucket (aal2 storage RLS). Do not post the file through a Next.js route. The app cap is 10 MB. After upload the server downloads the object, checks `%PDF` or zip+`word/document.xml`, extracts text, and returns a labelled mock stage proposal. That proposal is not from a live model. Manual stage entry still works.
-- Saving stages keeps the job `draft`. Publish sets `active` when at least one stage is saved.
+- Staff upload a methodology PDF from the admin browser straight into the private `methodologies` bucket (aal2 storage RLS). DOCX is rejected. Do not post the file through a Next.js route. The app cap is 10 MB. After upload the server downloads the object, checks `%PDF`, extracts text, and returns a labelled mock stage proposal. That proposal is not from a live model. Manual stage entry still works.
+- `saveStages` is allowed only while the job is `draft`. It does not delete stages or change status on published jobs. Publish is the only path from `draft` to `active`, and it requires at least one saved stage.
+- Clients open `/portal/jobs` and `/portal/jobs/[id]`. Those pages never select `notes_internal`, `methodology_path`, or `methodology_filename`, and they never mint signed URLs.
 - Staff can open the file through a signed URL that lasts two minutes. Do not show `methodology_path` in the client UI.
 - Helper functions `private.is_admin()` and `private.owns_job(uuid)` read `profiles.role`. They do not read user metadata. `private.is_admin()` also requires JWT `aal` = `aal2`.
 - Phase 3 must look users up in `auth.users`, never `profiles.email`, and must not link a user unless `email_confirmed_at` is set.

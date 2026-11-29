@@ -371,10 +371,7 @@ create policy jobs_client_select
   on public.jobs
   for select
   to authenticated
-  using (
-    client_user_id = (select auth.uid())
-    and status in ('active', 'completed')
-  );
+  using ((select private.owns_job(id)));
 
 create policy job_stages_admin_all
   on public.job_stages
@@ -499,10 +496,7 @@ values (
   'methodologies',
   false,
   20971520,
-  array[
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-  ]::text[]
+  array['application/pdf']::text[]
 );
 
 create policy methodologies_admin_select

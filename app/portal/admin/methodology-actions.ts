@@ -64,13 +64,12 @@ export async function ingestMethodology(input: unknown): Promise<IngestOk | Acti
   try {
     assertMethodologySize(bytes.byteLength)
     const kind = classifyMethodologyBytes(bytes)
-    const expectedKind = path.toLowerCase().endsWith('.docx') ? 'docx' : 'pdf'
 
-    if (kind !== expectedKind) {
+    if (kind !== 'pdf' || !path.toLowerCase().endsWith('.pdf')) {
       throw new Error('methodology file rejected')
     }
 
-    const text = await extractMethodologyText(bytes, kind)
+    const text = await extractMethodologyText(bytes)
     const parsedStages = await parseMethodology(text)
 
     const { error: updateError } = await supabase

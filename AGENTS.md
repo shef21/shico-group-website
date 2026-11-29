@@ -25,7 +25,7 @@ Version 1 only. Do not build photos, WhatsApp, invoices, chat, SMS, or automatic
 ## Decisions already made
 
 - Saving stages keeps a job `draft`. A separate publish action sets `active`. Clients see only `active` and `completed` jobs.
-- Methodology files go straight from the admin browser into the private `methodologies` bucket (PDF or DOCX, 20 MB). Do not post the file through a Next.js route. The server downloads it later and extracts text.
+- Methodology files go straight from the admin browser into the private `methodologies` bucket (PDF only, 10 MB app cap). Do not post the file through a Next.js route. The server downloads it later and extracts text.
 - `jobs.notes_internal` is not granted to `anon` or `authenticated`. Staff read and write it only in a server action that has confirmed `admin`, using the service role.
 - A client who can read a job can still see `methodology_path`. Storage policies block the download. Do not show the path or the file in the client UI.
 - Do not call OpenAI until Shef has just agreed to a paid test. Until then, parsing returns a labelled sample fixture and must say the stages are not from the uploaded file. Manual stage entry still works. Default model is `gpt-5-mini`, overridable with `OPENAI_MODEL`.
@@ -67,17 +67,25 @@ Done. Not applied to hosted Supabase.
 
 ## Phase 4, already on this branch
 
-Done. Not applied to hosted Supabase. Do not start Phase 5 until Shef asks.
+Done. Not applied to hosted Supabase.
 
-- Admin uploads a methodology file from the browser into the private `methodologies` bucket. The app rejects files over 10 MB. The server checks PDF magic bytes or DOCX (zip + `word/document.xml`), extracts text, and returns a mock stage proposal. No OpenAI calls.
+- Admin uploads a methodology PDF from the browser into the private `methodologies` bucket. The app rejects files over 10 MB. The server checks `%PDF` magic bytes, extracts text, and returns a mock stage proposal. No OpenAI calls. DOCX is rejected.
 - Invite redirects use `SITE_URL` or `NEXT_PUBLIC_SITE_URL`. They do not use the request Host header.
 - Existing users are listed with `auth.admin.listUsers` paging. Lookup errors fail closed.
-- Stage editor can add, edit, reorder, and delete. Saving keeps `draft`. Publish sets `active`.
+- Stage editor can add, edit, reorder, and delete. `saveStages` is allowed only while the job is `draft`. Publish is the only draft-to-active path.
 - Staff open the file through a short-lived signed URL. Do not show the path in the client UI.
+
+## Phase 5, already on this branch
+
+Done. Not applied to hosted Supabase. Do not start Phase 6 until Shef asks.
+
+- `/portal/jobs` lists the signed-in client's own `active` and `completed` jobs. Drafts are not shown.
+- `/portal/jobs/[id]` shows progress, current stage, timeline, dates, and completed notes. Unknown or not-owned IDs return 404.
+- Client queries never select `notes_internal`, `methodology_path`, or `methodology_filename`. No signed URLs for clients.
+- Access is `private.owns_job()` plus server-side `client_user_id` and status checks.
 
 ## Later phases, do not start yet
 
-5. Client job list and job detail: progress, current stage, timeline, dates, and notes. No internal notes and no methodology file.
 6. Staff set a stage to `pending`, `in_progress`, or `completed`, with a completion date and an optional note of at most 280 characters. Usable on a phone.
 
 ## Working rules

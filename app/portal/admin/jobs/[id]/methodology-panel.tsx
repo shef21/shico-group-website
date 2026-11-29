@@ -22,8 +22,6 @@ type MethodologyPanelProps = {
   stages: ProposedStage[];
 };
 
-const DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
 function newLocalId() {
   return crypto.randomUUID();
 }
@@ -55,7 +53,8 @@ export default function MethodologyPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const canPublish = status === "draft" && stages.length > 0;
+  const isDraft = status === "draft";
+  const canPublish = isDraft && stages.length > 0;
 
   async function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -69,13 +68,9 @@ export default function MethodologyPanel({
     setNotice(null);
 
     const lower = file.name.toLowerCase();
-    const kind = lower.endsWith(".pdf") || file.type === "application/pdf"
-      ? "pdf"
-      : lower.endsWith(".docx") || file.type === DOCX_TYPE
-        ? "docx"
-        : null;
+    const isPdf = lower.endsWith(".pdf") || file.type === "application/pdf";
 
-    if (!kind || file.size > MAX_METHODOLOGY_BYTES) {
+    if (!isPdf || file.size > MAX_METHODOLOGY_BYTES) {
       setMessage("Could not process the file.");
       return;
     }
@@ -85,11 +80,11 @@ export default function MethodologyPanel({
     try {
       const supabase = createClient();
       const objectId = crypto.randomUUID();
-      const path = methodologyObjectPath(jobId, kind, objectId);
+      const path = methodologyObjectPath(jobId, objectId);
       const { error: uploadError } = await supabase.storage.from(METHODOLOGY_BUCKET).upload(path, file, {
         cacheControl: "0",
         upsert: false,
-        contentType: kind === "pdf" ? "application/pdf" : DOCX_TYPE,
+        contentType: "application/pdf",
       });
 
       if (uploadError) {
@@ -141,6 +136,12 @@ export default function MethodologyPanel({
 
   async function onSave(event: React.FormEvent) {
     event.preventDefault();
+
+    if (!isDraft) {
+      setMessage("Stages can only be saved while the job is a draft.");
+      return;
+    }
+
     setBusy(true);
     setMessage(null);
 
@@ -196,8 +197,8 @@ export default function MethodologyPanel({
       <section>
         <h2 className="mb-3 text-xl font-semibold tracking-tight">Methodology</h2>
         <p className="mb-4 text-sm text-black/70">
-          PDF or DOCX, up to 10 MB. The file goes to private storage. The server checks the
-          type, extracts text, and returns a mock stage proposal.
+          PDF only, up to 10 MB. The file goes to private storage. The server checks the type,
+          extracts text, and returns a mock stage proposal.
         </p>
         {filename || hasFile ? (
           <p className="mb-4 text-sm text-black/70">
@@ -210,7 +211,7 @@ export default function MethodologyPanel({
           <label className="inline-flex cursor-pointer items-center justify-center rounded-sm bg-accent px-6 py-3 text-base font-semibold text-white hover:opacity-90">
             <input
               type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              accept=".pdf,application/pdf"
               className="sr-only"
               disabled={busy}
               onChange={onFileChange}
@@ -248,7 +249,7 @@ export default function MethodologyPanel({
           <button
             type="button"
             onClick={() => setEditorStages((current) => [...current, emptyStage()])}
-            disabled={busy || editorStages.length >= 40}
+            disabled={!isDraft || busy || editorStages.length >= 40}
             className="text-sm font-medium text-accent hover:opacity-80"
           >
             Add stage
@@ -264,13 +265,13 @@ export default function MethodologyPanel({
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-black/60">Stage {index + 1}</p>
                   <div className="flex gap-3 text-sm">
-                    <button type="button" onClick={() => moveStage(index, -1)} disabled={busy || index === 0}>
+                    <button type="button" onClick={() => moveStage(index, -1)} disabled={!isDraft || busy || index === 0}>
                       Up
                     </button>
                     <button
                       type="button"
                       onClick={() => moveStage(index, 1)}
-                      disabled={busy || index === editorStages.length - 1}
+                      disabled={!isDraft || busy || index === editorStages.length - 1}
                     >
                       Down
                     </button>
@@ -279,7 +280,7 @@ export default function MethodologyPanel({
                       onClick={() =>
                         setEditorStages((current) => current.filter((row) => row.localId !== stage.localId))
                       }
-                      disabled={busy}
+                      disabled={!isDraft || busy}
                     >
                       Delete
                     </button>
@@ -293,6 +294,7 @@ export default function MethodologyPanel({
                   value={stage.name}
                   onChange={(event) => updateStage(stage.localId, { name: event.target.value })}
                   required
+                  readOnly={!isDraft}
                   maxLength={120}
                   className="mb-4 w-full border border-black/15 bg-white px-3 py-2.5 text-base outline-none ring-accent focus:ring-2"
                 />
@@ -303,6 +305,7 @@ export default function MethodologyPanel({
                   id={`description-${stage.localId}`}
                   value={stage.description}
                   onChange={(event) => updateStage(stage.localId, { description: event.target.value })}
+                  readOnly={!isDraft}
                   maxLength={2000}
                   rows={3}
                   className="mb-4 w-full border border-black/15 bg-white px-3 py-2.5 text-base outline-none ring-accent focus:ring-2"
@@ -318,6 +321,7 @@ export default function MethodologyPanel({
                       estimated_duration: event.target.value || null,
                     })
                   }
+                  readOnly={!isDraft}
                   maxLength={80}
                   className="mb-4 w-full border border-black/15 bg-white px-3 py-2.5 text-base outline-none ring-accent focus:ring-2"
                 />
@@ -326,6 +330,7 @@ export default function MethodologyPanel({
                     type="checkbox"
                     checked={stage.is_hold_point}
                     onChange={(event) => updateStage(stage.localId, { is_hold_point: event.target.checked })}
+                    disabled={!isDraft}
                   />
                   Hold point
                 </label>
@@ -342,6 +347,7 @@ export default function MethodologyPanel({
                           hold_point_notes: event.target.value || null,
                         })
                       }
+                      readOnly={!isDraft}
                       maxLength={500}
                       className="w-full border border-black/15 bg-white px-3 py-2.5 text-base outline-none ring-accent focus:ring-2"
                     />
@@ -354,12 +360,16 @@ export default function MethodologyPanel({
 
         <button
           type="submit"
-          disabled={busy}
-          className="inline-flex items-center justify-center rounded-sm bg-accent px-8 py-3 text-base font-semibold text-white hover:opacity-90"
+          disabled={!isDraft || busy}
+          className="inline-flex items-center justify-center rounded-sm bg-accent px-8 py-3 text-base font-semibold text-white hover:opacity-90 disabled:opacity-40"
         >
           Save stages
         </button>
-        <p className="text-sm text-black/60">Saving keeps the job as a draft.</p>
+        <p className="text-sm text-black/60">
+          {isDraft
+            ? "Saving keeps the job as a draft. Publish is the only way to make it active."
+            : "Stages can only be saved while the job is a draft."}
+        </p>
       </form>
 
       {status === "draft" ? (

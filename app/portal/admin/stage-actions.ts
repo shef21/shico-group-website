@@ -22,6 +22,7 @@ export async function saveStages(input: unknown) {
 
   const { job_id: jobId, stages } = parsed.data
   const fail = `/portal/admin/jobs/${jobId}?error=stages`
+  const notDraft = `/portal/admin/jobs/${jobId}?error=not-draft`
   const supabase = createClient()
   const { data: job, error: jobError } = await supabase
     .from('jobs')
@@ -33,19 +34,24 @@ export async function saveStages(input: unknown) {
     redirect(fail)
   }
 
-  const status = (job as { status?: string }).status
+  if ((job as { status?: string }).status !== 'draft') {
+    redirect(notDraft)
+  }
 
-  if (status === 'archived') {
+  const { data: stillDraft, error: lockError } = await supabase
+    .from('jobs')
+    .update({ current_stage_id: null })
+    .eq('id', jobId)
+    .eq('status', 'draft')
+    .select('id')
+    .maybeSingle()
+
+  if (lockError) {
     redirect(fail)
   }
 
-  const { error: clearCurrent } = await supabase
-    .from('jobs')
-    .update({ current_stage_id: null, status: 'draft' })
-    .eq('id', jobId)
-
-  if (clearCurrent) {
-    redirect(fail)
+  if (!stillDraft) {
+    redirect(notDraft)
   }
 
   const { error: deleteError } = await supabase.from('job_stages').delete().eq('job_id', jobId)
@@ -85,8 +91,9 @@ export async function saveStages(input: unknown) {
   if (first) {
     const { error: currentError } = await supabase
       .from('jobs')
-      .update({ current_stage_id: first.id, status: 'draft' })
+      .update({ current_stage_id: first.id })
       .eq('id', jobId)
+      .eq('status', 'draft')
 
     if (currentError) {
       redirect(fail)

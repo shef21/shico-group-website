@@ -35,6 +35,7 @@ const ERROR_COPY: Record<string, string> = {
   invite: "Could not send the invite.",
   file: "Could not process the file.",
   stages: "Could not save the stages.",
+  "not-draft": "Stages can only be saved while the job is a draft.",
   publish: "Could not publish the job.",
 };
 
