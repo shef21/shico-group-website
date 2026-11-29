@@ -9,14 +9,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   callback: "Sign-in could not be completed. Ask Shico staff for a new link.",
 };
 
-export default function LoginPage({
+export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: Promise<{ error?: string }>;
 }) {
+  const { error } = await searchParams;
   const configured = Boolean(getSupabasePublicEnv());
-  const errorMessage = searchParams.error
-    ? ERROR_MESSAGES[searchParams.error] ?? ERROR_MESSAGES.credentials
+  const errorMessage = error
+    ? ERROR_MESSAGES[error] ?? ERROR_MESSAGES.credentials
     : configured
       ? null
       : ERROR_MESSAGES.config;

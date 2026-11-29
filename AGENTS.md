@@ -12,7 +12,7 @@ Agreed merge point: login, the client job view, and the staff job screen all wor
 
 The folder on the Desktop named `Shico Group Website Master`, outside this repo, is an older February copy. Do not edit it. Ignore it.
 
-Stay on Next.js 14. Do not upgrade the framework as part of the portal.
+The app runs on Next.js 15.5.29 (patched Maintenance LTS) with React 19. Do not jump to Next 16 unless Shef asks.
 
 ## What is being built
 

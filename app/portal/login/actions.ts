@@ -16,7 +16,7 @@ export async function signIn(formData: FormData) {
     redirect('/portal/login?error=missing')
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({
     email,
     password,

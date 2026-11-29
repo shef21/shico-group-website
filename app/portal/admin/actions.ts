@@ -34,7 +34,7 @@ export async function createJob(formData: FormData) {
     redirect('/portal/admin/jobs/new?error=create')
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const { data, error } = await supabase
@@ -84,7 +84,7 @@ export async function inviteClient(formData: FormData) {
     redirect(fail)
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: job, error: jobError } = await supabase
     .from('jobs')
     .select('id, client_user_id')

@@ -41,7 +41,7 @@ export async function ingestMethodology(input: unknown): Promise<IngestOk | Acti
     return { ok: false }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: job, error: jobError } = await supabase
     .from('jobs')
     .select('id, methodology_path')
@@ -119,7 +119,7 @@ export async function createMethodologySignedUrl(
     return { ok: false }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: job, error } = await supabase
     .from('jobs')
     .select('id, methodology_path')

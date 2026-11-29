@@ -37,7 +37,7 @@ export type ClientStageRow = {
 
 export async function listClientJobs(): Promise<ClientJobRow[]> {
   const user = await requirePortalUser()
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data, error } = await supabase
     .from('jobs')
     .select(CLIENT_JOB_COLUMNS)
@@ -63,7 +63,7 @@ export async function getClientJob(jobId: string): Promise<{
   }
 
   const user = await requirePortalUser()
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: job, error } = await supabase
     .from('jobs')
     .select(CLIENT_JOB_COLUMNS)

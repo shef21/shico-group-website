@@ -23,7 +23,7 @@ export async function saveStages(input: unknown) {
   const { job_id: jobId, stages } = parsed.data
   const fail = `/portal/admin/jobs/${jobId}?error=stages`
   const notDraft = `/portal/admin/jobs/${jobId}?error=not-draft`
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: job, error: jobError } = await supabase
     .from('jobs')
     .select('id, status')
@@ -114,7 +114,7 @@ export async function publishJob(formData: FormData) {
 
   const jobId = parsedId.data
   const fail = `/portal/admin/jobs/${jobId}?error=publish`
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: job, error: jobError } = await supabase
     .from('jobs')
     .select('id, status')
@@ -173,7 +173,7 @@ export async function updateStageProgress(formData: FormData) {
   const { job_id: jobId, stage_id: stageId, status } = parsed.data
   const fail = `/portal/admin/jobs/${jobId}?error=progress`
   const notActive = `/portal/admin/jobs/${jobId}?error=not-active`
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: job, error: jobError } = await supabase
     .from('jobs')
     .select('id, status')

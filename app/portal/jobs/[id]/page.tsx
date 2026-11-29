@@ -25,9 +25,10 @@ function stageStatusLabel(status: string) {
 export default async function ClientJobPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const { job, stages } = await getClientJob(params.id);
+  const { id } = await params;
+  const { job, stages } = await getClientJob(id);
   const completedCount = stages.filter((stage) => stage.status === "completed").length;
   const current =
     stages.find((stage) => stage.id === job.current_stage_id) ??

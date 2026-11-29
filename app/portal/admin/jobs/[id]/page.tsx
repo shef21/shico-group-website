@@ -50,22 +50,24 @@ export default async function AdminJobPage({
   params,
   searchParams,
 }: {
-  params: { id: string };
-  searchParams: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{
     error?: string;
     invited?: string;
     saved?: string;
     published?: string;
     progress?: string;
-  };
+  }>;
 }) {
-  const parsedId = jobIdSchema.safeParse(params.id);
+  const { id } = await params;
+  const query = await searchParams;
+  const parsedId = jobIdSchema.safeParse(id);
 
   if (!parsedId.success) {
     notFound();
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: job } = await supabase
     .from("jobs")
     .select(
@@ -112,7 +114,7 @@ export default async function AdminJobPage({
     completed_note: stage.completed_note,
   }));
 
-  const errorCopy = searchParams.error ? ERROR_COPY[searchParams.error] ?? "Could not complete that request." : null;
+  const errorCopy = query.error ? ERROR_COPY[query.error] ?? "Could not complete that request." : null;
   const hasFile = Boolean(row.methodology_path);
 
   return (
@@ -133,19 +135,19 @@ export default async function AdminJobPage({
         </p>
       ) : null}
 
-      {searchParams.invited ? (
+      {query.invited ? (
         <p className="border border-black/10 bg-black/[0.03] px-4 py-3 text-sm">Invite recorded.</p>
       ) : null}
 
-      {searchParams.saved ? (
+      {query.saved ? (
         <p className="border border-black/10 bg-black/[0.03] px-4 py-3 text-sm">Stages saved. The job stays a draft.</p>
       ) : null}
 
-      {searchParams.published ? (
+      {query.published ? (
         <p className="border border-black/10 bg-black/[0.03] px-4 py-3 text-sm">Job published.</p>
       ) : null}
 
-      {searchParams.progress ? (
+      {query.progress ? (
         <p className="border border-black/10 bg-black/[0.03] px-4 py-3 text-sm">Stage updated.</p>
       ) : null}
 

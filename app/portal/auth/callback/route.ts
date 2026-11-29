@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL('/portal/login?error=config', origin))
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   let exchangeError = true
 
   if (code) {

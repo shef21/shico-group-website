@@ -12,9 +12,10 @@ type AdminJobRow = {
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: Promise<{ error?: string }>;
 }) {
-  const supabase = createClient();
+  const { error } = await searchParams;
+  const supabase = await createClient();
   const { data } = await supabase
     .from("jobs")
     .select("id, job_number, title, job_type, status")
@@ -38,7 +39,7 @@ export default async function AdminPage({
         </Link>
       </div>
 
-      {searchParams.error ? (
+      {error ? (
         <p className="mb-6 border border-black/10 bg-black/[0.03] px-4 py-3 text-sm" role="alert">
           Could not complete that request.
         </p>

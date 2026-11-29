@@ -10,7 +10,7 @@ export async function getVerifiedPortalUser(): Promise<PortalUser | null> {
   }
 
   try {
-    return await readPortalUser(createClient())
+    return await readPortalUser(await createClient())
   } catch {
     return null
   }

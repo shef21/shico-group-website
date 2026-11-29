@@ -1,11 +1,12 @@
 import { createJob } from "@/app/portal/admin/actions";
 import { JOB_TYPE_LABELS, JOB_TYPES } from "@/lib/portal/job-input";
 
-export default function NewJobPage({
+export default async function NewJobPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: Promise<{ error?: string }>;
 }) {
+  const { error } = await searchParams;
   return (
     <section className="max-w-md">
       <div className="mb-6 h-1 w-12 bg-accent" />
@@ -14,7 +15,7 @@ export default function NewJobPage({
         The job number is created on the server. The job stays a draft.
       </p>
 
-      {searchParams.error ? (
+      {error ? (
         <p className="mb-6 border border-black/10 bg-black/[0.03] px-4 py-3 text-sm" role="alert">
           Could not create the job.
         </p>
