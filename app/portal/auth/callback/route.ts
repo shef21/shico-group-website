@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { linkPendingInvites } from '@/lib/portal/link-invites'
 import { safeRedirectUrl } from '@/lib/portal/safe-next'
 import { createClient } from '@/lib/supabase/server'
 import { getSupabasePublicEnv } from '@/lib/supabase/public-env'
@@ -84,6 +85,18 @@ export async function GET(request: NextRequest) {
 
   if (exchangeError) {
     return NextResponse.redirect(new URL('/portal/login?error=callback', origin))
+  }
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (user?.id && user.email_confirmed_at) {
+      await linkPendingInvites(user.id, user.email)
+    }
+  } catch {
+    // Sign-in succeeded. Linking can be retried on the next visit.
   }
 
   return NextResponse.redirect(nextUrl)

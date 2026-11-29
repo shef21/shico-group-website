@@ -31,7 +31,7 @@ Version 1 only. Do not build photos, WhatsApp, invoices, chat, SMS, or automatic
 - Do not call OpenAI until Shef has just agreed to a paid test. Until then, parsing returns a labelled sample fixture and must say the stages are not from the uploaded file. Manual stage entry still works. Default model is `gpt-5-mini`, overridable with `OPENAI_MODEL`.
 - `private.is_admin()` and `private.owns_job()` read `profiles.role`. Never use `user_metadata` for authorization. Do not add the `private` schema to the Data API schemas in `supabase/config.toml`.
 - `private.is_admin()` also requires JWT `aal` = `aal2`. Unverified TOTP factors grant nothing. `profiles.role` cannot be set to `admin` until that user has a verified TOTP factor. Staff without MFA go to `/portal/mfa`, not into `/portal/admin`.
-- Deleting a job is a server action: confirm admin on the server, remove the methodology object with the service-role client, then delete the `jobs` row. Do not delete from `storage.objects` in SQL.
+- Deleting a job is a server action: confirm admin on the server, delete the `jobs` row, then remove the methodology object with the service-role client. If file removal fails, log it and do not throw. Do not delete from `storage.objects` in SQL.
 - `profiles.email` is a copy of `auth.users.email`, kept in sync by a trigger. Authenticated users can update only `full_name` and `phone`.
 - Phase 3 must look users up in `auth.users`, never `profiles.email`. Link an existing user only when `auth.users.email_confirmed_at` is not null.
 - Public signup is off. Users are invited. Email confirmation is on.
@@ -49,7 +49,7 @@ Done. Not applied to hosted Supabase.
 
 ## Phase 2, already on this branch
 
-Done. Not applied to hosted Supabase. Do not start Phase 3 until Shef asks.
+Done. Not applied to hosted Supabase.
 
 - Marketing chrome lives in `app/(marketing)/`. Root layout keeps font, metadata, `<html>`, and `<body>`. Public URLs are unchanged.
 - `/portal/login`, `/portal/auth/callback`, `/portal/privacy`, `/portal`, `/portal/admin`, `/portal/jobs`, `/portal/mfa`.
@@ -57,9 +57,16 @@ Done. Not applied to hosted Supabase. Do not start Phase 3 until Shef asks.
 - Middleware and `app/portal/admin/layout.tsx` keep clients out of `/portal/admin`.
 - Portal layout: white, black, accent `#FF6B35`, Inter, no marketing header or footer.
 
+## Phase 3, already on this branch
+
+Done. Not applied to hosted Supabase. Do not start Phase 4 until Shef asks.
+
+- Admin creates a job with a server-generated `job_number`. Jobs stay `draft`.
+- Admin invites a client with `inviteUserByEmail` (service role, aal2 server check). Existing users are looked up in `auth.users` and linked only when `email_confirmed_at` is set.
+- Auth callback links pending invites after `getUser()` confirms the session.
+
 ## Later phases, do not start yet
 
-3. Admin creates a job with a server-generated `job_number`, invites a client with `inviteUserByEmail`, and links `client_user_id` when they accept. Look the user up in `auth.users`, never `profiles.email`. If the email already has a user, link that user only when `email_confirmed_at` is not null.
 4. Direct-to-bucket upload, server-side PDF and DOCX text extract, mocked structured parse, stage editor, explicit publish.
 5. Client job list and job detail: progress, current stage, timeline, dates, and notes. No internal notes and no methodology file.
 6. Staff set a stage to `pending`, `in_progress`, or `completed`, with a completion date and an optional note of at most 280 characters. Usable on a phone.

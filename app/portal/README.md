@@ -2,7 +2,7 @@
 
 Phase 1 added the database migration, Supabase clients, and session refresh.
 Phase 2 adds login, the auth callback, the privacy notice, role routing, and
-the staff MFA gate.
+the staff MFA gate. Phase 3 adds admin job create and client invite.
 
 The migration file is in the repo. It has not been applied to a hosted Supabase project.
 
@@ -77,6 +77,8 @@ Replace the email with the staff address. The SQL editor runs as postgres, so `a
 - Clients can read only their own jobs when the status is `active` or `completed`, and the stages on those jobs. They cannot write.
 - `jobs.notes_internal` is not granted to `anon` or `authenticated`. Selecting it with the user key fails. Staff read and write it later through the service role, after a server-side admin check.
 - A client who can read a job can also read `methodology_path`. They still cannot download the file. The `methodologies` bucket is private, and only an admin can read, upload, or delete objects there.
-- `jobs.methodology_path` is the object name in that bucket. Do not delete from `storage.objects` in SQL. The admin job-delete server action (`deleteJob`) checks admin on the server, removes that object with the service-role client (`storage.from('methodologies').remove`), then deletes the `jobs` row.
+- `jobs.methodology_path` is the object name in that bucket. Do not delete from `storage.objects` in SQL. The admin job-delete server action (`deleteJob`) checks admin on the server, deletes the `jobs` row, then removes that object with the service-role client. If file removal fails, it is logged and the job row stays deleted.
+- Staff create jobs at `/portal/admin/jobs/new`. The job number is generated on the server. Jobs stay `draft` until a later publish action.
+- Staff invite clients from the job page. Existing users are looked up in `auth.users`, never `profiles.email`, and linked only when `email_confirmed_at` is set. New users get `inviteUserByEmail`. The invite email template should use `{{ .SiteURL }}/portal/auth/callback?token_hash={{ .TokenHash }}&type=invite`.
 - Helper functions `private.is_admin()` and `private.owns_job(uuid)` read `profiles.role`. They do not read user metadata. `private.is_admin()` also requires JWT `aal` = `aal2`.
 - Phase 3 must look users up in `auth.users`, never `profiles.email`, and must not link a user unless `email_confirmed_at` is set.
