@@ -168,14 +168,21 @@ export async function inviteClient(formData: FormData) {
     redirect(fail)
   }
 
-  const origin = appOrigin()
+  let origin: string
+
+  try {
+    origin = appOrigin()
+  } catch {
+    redirect(fail)
+  }
+
   let inviteError = true
 
   try {
     const admin = createAdminClient()
     const invited = await admin.auth.admin.inviteUserByEmail(email, {
       data: { full_name: fullName },
-      ...(origin ? { redirectTo: `${origin}/portal/auth/callback` } : {}),
+      redirectTo: `${origin}/portal/auth/callback`,
     })
     inviteError = Boolean(invited.error)
   } catch {

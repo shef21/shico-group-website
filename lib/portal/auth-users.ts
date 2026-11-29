@@ -1,65 +1,54 @@
 import 'server-only'
 
+import { createAdminClient } from '@/lib/supabase/admin'
+
 type AuthUserLookup = {
   id: string
   email_confirmed_at: string | null
 }
 
-function serviceAuthHeaders() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-
-  if (!url || !key) {
-    return null
-  }
-
-  return { url, key }
-}
+const PER_PAGE = 1000
+const MAX_PAGES = 20
 
 export async function findAuthUserByEmail(
   email: string,
 ): Promise<AuthUserLookup | null> {
-  const env = serviceAuthHeaders()
+  const target = email.toLowerCase()
+  let admin
 
-  if (!env) {
-    return null
+  try {
+    admin = createAdminClient()
+  } catch {
+    console.error('auth user lookup is not configured')
+    throw new Error('auth user lookup failed')
   }
 
-  const endpoint = new URL('/auth/v1/admin/users', env.url)
-  endpoint.searchParams.set('email', email)
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({
+      page,
+      perPage: PER_PAGE,
+    })
 
-  const response = await fetch(endpoint, {
-    headers: {
-      Authorization: `Bearer ${env.key}`,
-      apikey: env.key,
-    },
-    cache: 'no-store',
-  })
+    if (error) {
+      console.error('auth user lookup failed')
+      throw new Error('auth user lookup failed')
+    }
 
-  if (!response.ok) {
-    return null
+    const users = data?.users ?? []
+    const match = users.find((user) => (user.email ?? '').toLowerCase() === target)
+
+    if (match?.id) {
+      return {
+        id: match.id,
+        email_confirmed_at: match.email_confirmed_at ?? null,
+      }
+    }
+
+    if (users.length < PER_PAGE) {
+      return null
+    }
   }
 
-  const body = (await response.json()) as
-    | { users?: Array<{ id?: string; email?: string; email_confirmed_at?: string | null }> }
-    | { id?: string; email?: string; email_confirmed_at?: string | null }
-
-  const users = Array.isArray((body as { users?: unknown }).users)
-    ? (body as { users: Array<{ id?: string; email?: string; email_confirmed_at?: string | null }> }).users
-    : body && 'id' in body
-      ? [body]
-      : []
-
-  const match = users.find(
-    (user) => (user.email ?? '').toLowerCase() === email,
-  )
-
-  if (!match?.id) {
-    return null
-  }
-
-  return {
-    id: match.id,
-    email_confirmed_at: match.email_confirmed_at ?? null,
-  }
+  console.error('auth user lookup exceeded page limit')
+  throw new Error('auth user lookup failed')
 }

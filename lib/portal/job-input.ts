@@ -33,3 +33,43 @@ export const inviteClientSchema = z.object({
     .optional()
     .transform((value) => value ?? ''),
 })
+
+export const methodologyFilenameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+
+export const ingestMethodologySchema = z.object({
+  job_id: jobIdSchema,
+  path: z.string().trim().min(1).max(200),
+  filename: methodologyFilenameSchema,
+})
+
+export const proposedStageSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z
+    .string()
+    .trim()
+    .max(2000)
+    .optional()
+    .transform((value) => (value ? value : null)),
+  estimated_duration: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .transform((value) => (value ? value : null)),
+  is_hold_point: z.boolean(),
+  hold_point_notes: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .transform((value) => (value ? value : null)),
+})
+
+export const saveStagesSchema = z.object({
+  job_id: jobIdSchema,
+  stages: z.array(proposedStageSchema).max(40),
+})

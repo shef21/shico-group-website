@@ -2,7 +2,8 @@
 
 Phase 1 added the database migration, Supabase clients, and session refresh.
 Phase 2 adds login, the auth callback, the privacy notice, role routing, and
-the staff MFA gate. Phase 3 adds admin job create and client invite.
+the staff MFA gate. Phase 3 adds admin job create and client invite. Phase 4
+adds methodology upload, mock parse, the stage editor, and publish.
 
 The migration file is in the repo. It has not been applied to a hosted Supabase project.
 
@@ -15,6 +16,8 @@ Copy `.env.example` to `.env.local` and fill in real values there. `.env.local` 
 | `NEXT_PUBLIC_SUPABASE_URL` | Browser and server |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser and server. Use the dashboard's anon key, or the publishable key if that is what the project shows. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only. Use the service role key, or the secret key if that is what the project shows. |
+| `SITE_URL` | Server only. Fixed public origin for invite `redirectTo`. Do not derive this from the request Host header. Invites fail if it is missing and `NEXT_PUBLIC_SITE_URL` is also missing. |
+| `NEXT_PUBLIC_SITE_URL` | Optional public copy of that origin. Used only if `SITE_URL` is empty. |
 | `OPENAI_API_KEY` | Server only. Leave empty until a live parse is approved. |
 | `OPENAI_MODEL` | Optional. Defaults to `gpt-5-mini` in `.env.example`. |
 
@@ -78,7 +81,10 @@ Replace the email with the staff address. The SQL editor runs as postgres, so `a
 - `jobs.notes_internal` is not granted to `anon` or `authenticated`. Selecting it with the user key fails. Staff read and write it later through the service role, after a server-side admin check.
 - A client who can read a job can also read `methodology_path`. They still cannot download the file. The `methodologies` bucket is private, and only an admin can read, upload, or delete objects there.
 - `jobs.methodology_path` is the object name in that bucket. Do not delete from `storage.objects` in SQL. The admin job-delete server action (`deleteJob`) checks admin on the server, deletes the `jobs` row, then removes that object with the service-role client. If file removal fails, it is logged and the job row stays deleted.
-- Staff create jobs at `/portal/admin/jobs/new`. The job number is generated on the server. Jobs stay `draft` until a later publish action.
-- Staff invite clients from the job page. Existing users are looked up in `auth.users`, never `profiles.email`, and linked only when `email_confirmed_at` is set. New users get `inviteUserByEmail`. The invite email template should use `{{ .SiteURL }}/portal/auth/callback?token_hash={{ .TokenHash }}&type=invite`.
+- Staff create jobs at `/portal/admin/jobs/new`. The job number is generated on the server. Jobs stay `draft` until an explicit publish action.
+- Staff invite clients from the job page. Existing users are paged through `auth.admin.listUsers` (never `profiles.email`) and linked only when `email_confirmed_at` is set. Lookup errors fail closed. New users get `inviteUserByEmail`. The invite `redirectTo` is `${SITE_URL}/portal/auth/callback`. The invite email template should use `{{ .SiteURL }}/portal/auth/callback?token_hash={{ .TokenHash }}&type=invite`.
+- Staff upload a methodology PDF or DOCX from the admin browser straight into the private `methodologies` bucket (aal2 storage RLS). Do not post the file through a Next.js route. The app cap is 10 MB. After upload the server downloads the object, checks `%PDF` or zip+`word/document.xml`, extracts text, and returns a labelled mock stage proposal. That proposal is not from a live model. Manual stage entry still works.
+- Saving stages keeps the job `draft`. Publish sets `active` when at least one stage is saved.
+- Staff can open the file through a signed URL that lasts two minutes. Do not show `methodology_path` in the client UI.
 - Helper functions `private.is_admin()` and `private.owns_job(uuid)` read `profiles.role`. They do not read user metadata. `private.is_admin()` also requires JWT `aal` = `aal2`.
 - Phase 3 must look users up in `auth.users`, never `profiles.email`, and must not link a user unless `email_confirmed_at` is set.

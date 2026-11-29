@@ -59,15 +59,24 @@ Done. Not applied to hosted Supabase.
 
 ## Phase 3, already on this branch
 
-Done. Not applied to hosted Supabase. Do not start Phase 4 until Shef asks.
+Done. Not applied to hosted Supabase.
 
 - Admin creates a job with a server-generated `job_number`. Jobs stay `draft`.
 - Admin invites a client with `inviteUserByEmail` (service role, aal2 server check). Existing users are looked up in `auth.users` and linked only when `email_confirmed_at` is set.
 - Auth callback links pending invites after `getUser()` confirms the session.
 
+## Phase 4, already on this branch
+
+Done. Not applied to hosted Supabase. Do not start Phase 5 until Shef asks.
+
+- Admin uploads a methodology file from the browser into the private `methodologies` bucket. The app rejects files over 10 MB. The server checks PDF magic bytes or DOCX (zip + `word/document.xml`), extracts text, and returns a mock stage proposal. No OpenAI calls.
+- Invite redirects use `SITE_URL` or `NEXT_PUBLIC_SITE_URL`. They do not use the request Host header.
+- Existing users are listed with `auth.admin.listUsers` paging. Lookup errors fail closed.
+- Stage editor can add, edit, reorder, and delete. Saving keeps `draft`. Publish sets `active`.
+- Staff open the file through a short-lived signed URL. Do not show the path in the client UI.
+
 ## Later phases, do not start yet
 
-4. Direct-to-bucket upload, server-side PDF and DOCX text extract, mocked structured parse, stage editor, explicit publish.
 5. Client job list and job detail: progress, current stage, timeline, dates, and notes. No internal notes and no methodology file.
 6. Staff set a stage to `pending`, `in_progress`, or `completed`, with a completion date and an optional note of at most 280 characters. Usable on a phone.
 

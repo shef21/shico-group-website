@@ -1,18 +1,41 @@
 import 'server-only'
-import { headers } from 'next/headers'
 
-export function appOrigin(): string | null {
-  const headerStore = headers()
-  const host = headerStore.get('x-forwarded-host') ?? headerStore.get('host')
-  const proto = headerStore.get('x-forwarded-proto') ?? 'http'
+function readSiteUrl(): string {
+  const raw = process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? ''
 
-  if (!host || !/^[a-z0-9.-]+(?::\d+)?$/i.test(host)) {
-    return null
+  if (!raw.trim()) {
+    throw new Error('site URL is not configured')
   }
 
-  if (proto !== 'http' && proto !== 'https') {
-    return null
+  let parsed: URL
+
+  try {
+    parsed = new URL(raw.trim())
+  } catch {
+    throw new Error('site URL is invalid')
   }
 
-  return `${proto}://${host}`
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('site URL is invalid')
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('site URL is invalid')
+  }
+
+  if (!parsed.hostname) {
+    throw new Error('site URL is invalid')
+  }
+
+  return parsed.origin
+}
+
+export function appOrigin(): string {
+  try {
+    return readSiteUrl()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'site URL is invalid'
+    console.error(message)
+    throw new Error(message)
+  }
 }
