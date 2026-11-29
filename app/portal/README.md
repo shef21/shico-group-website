@@ -1,6 +1,8 @@
 # Client portal setup
 
-Phase 1 adds the database migration, Supabase clients, and session refresh. It does not add login pages, and it does not change the public homepage.
+Phase 1 added the database migration, Supabase clients, and session refresh.
+Phase 2 adds login, the auth callback, the privacy notice, role routing, and
+the staff MFA gate.
 
 The migration file is in the repo. It has not been applied to a hosted Supabase project.
 
@@ -18,9 +20,21 @@ Copy `.env.example` to `.env.local` and fill in real values there. `.env.local` 
 
 Do not prefix `SUPABASE_SERVICE_ROLE_KEY` or `OPENAI_API_KEY` with `NEXT_PUBLIC_`.
 
-If the URL or anon key is missing, middleware skips Supabase and the marketing site still renders. Portal code that needs Supabase throws until the keys exist.
+If the URL or anon key is missing, middleware skips Supabase and the marketing site still renders. Unauthenticated portal screens that need a session go to `/portal/login`. Login and privacy still render.
 
 Sessions are stored in Supabase auth cookies. This app does not use browser local storage for them.
+
+## Hosted Auth settings
+
+`supabase/config.toml` is invite-only: public signup is off, email confirmation is on, TOTP MFA is on, and the minimum password length is 12. The local site URL is `http://127.0.0.1:3001`.
+
+The hosted project needs the same settings. Apply them only with Shinolin's OK:
+
+- Auth: disable "Allow new users to sign up"
+- Auth: enable "Confirm email"
+- Auth: minimum password length 12
+- Auth: enable TOTP MFA enroll and verify
+- Auth URL configuration: exact site URL and redirect allowlist, including `/portal/auth/callback`. No wildcards.
 
 ## Apply the migration
 
@@ -32,21 +46,37 @@ supabase db push
 
 This machine has Supabase CLI 2.24.3. Check `supabase db push --help` before running it. Do not add the `private` schema to the API schemas list in `supabase/config.toml`. That schema holds the admin checks and must stay off the Data API.
 
+FORCE RLS is on. The new-user and email-sync triggers are `security definer` and need the `postgres` role to have `BYPASSRLS` (the Supabase default). After `supabase start`, confirm:
+
+```sql
+select rolbypassrls from pg_roles where rolname = 'postgres';
+```
+
+That must be `true`.
+
 ## First admin
 
-Sign the staff user up once so `auth.users` and the profile trigger create a row with role `client`. Then, in the Supabase SQL editor:
+Do not use public signup. Invite the staff user from the Supabase dashboard so `auth.users` and the profile trigger create a row with role `client`. The user must confirm their email. Then, in the Supabase SQL editor, look them up in `auth.users`:
 
 ```sql
 update public.profiles
 set role = 'admin'
-where email = 'staff@example.com';
+where id = (
+  select id from auth.users
+  where email = 'staff@example.com'
+  limit 1
+);
 ```
 
 Replace the email with the staff address. The SQL editor runs as postgres, so `auth.uid()` is null and the role lock allows this. A signed-in client cannot change `role`.
+
+Staff then sign in and complete TOTP at `/portal/mfa` before `/portal/admin` will accept them.
 
 ## Access rules
 
 - Clients can read only their own jobs when the status is `active` or `completed`, and the stages on those jobs. They cannot write.
 - `jobs.notes_internal` is not granted to `anon` or `authenticated`. Selecting it with the user key fails. Staff read and write it later through the service role, after a server-side admin check.
 - A client who can read a job can also read `methodology_path`. They still cannot download the file. The `methodologies` bucket is private, and only an admin can read, upload, or delete objects there.
-- Helper functions `private.is_admin()` and `private.owns_job(uuid)` read `profiles.role`. They do not read user metadata.
+- `jobs.methodology_path` is the object name in that bucket. Deleting a job deletes that object.
+- Helper functions `private.is_admin()` and `private.owns_job(uuid)` read `profiles.role`. They do not read user metadata. `private.is_admin()` also requires JWT `aal` = `aal2`.
+- Phase 3 must look users up in `auth.users`, never `profiles.email`, and must not link a user unless `email_confirmed_at` is set.

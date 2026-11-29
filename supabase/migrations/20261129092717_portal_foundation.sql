@@ -1,10 +1,16 @@
 -- Portal foundation. Not applied to a hosted project by this migration file alone.
--- Promote the first staff user in the Supabase SQL editor, which runs as postgres
--- (auth.uid() is null, so the role lock allows it):
+-- Create the first staff user with the dashboard Invite (public signup is off).
+-- Then promote them in the Supabase SQL editor, which runs as postgres
+-- (auth.uid() is null, so the role lock allows it). Look the user up in
+-- auth.users, never treat profiles.email as the source of truth:
 --
 --   update public.profiles
 --   set role = 'admin'
---   where email = 'staff@example.com';
+--   where id = (
+--     select id from auth.users
+--     where email = 'staff@example.com'
+--     limit 1
+--   );
 
 create schema if not exists private;
 
@@ -75,11 +81,16 @@ create table public.client_invites (
   job_id uuid not null references public.jobs (id) on delete cascade,
   invited_by uuid references auth.users (id) on delete set null,
   accepted_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint client_invites_email_lower check (email = lower(email))
 );
 
 create index jobs_client_user_id_idx on public.jobs (client_user_id);
 create index job_stages_job_id_idx on public.job_stages (job_id);
+
+create unique index client_invites_open_email_job_key
+  on public.client_invites (lower(email), job_id)
+  where accepted_at is null;
 
 create or replace function private.is_admin()
 returns boolean
@@ -93,6 +104,7 @@ as $$
     from public.profiles
     where id = (select auth.uid())
       and role = 'admin'
+      and coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
   );
 $$;
 
@@ -147,7 +159,6 @@ end;
 $$;
 
 revoke all on function private.protect_profile_role() from public;
-grant execute on function private.protect_profile_role() to authenticated;
 
 create trigger profiles_protect_role
   before insert or update on public.profiles
@@ -180,6 +191,30 @@ create trigger on_auth_user_created
   for each row
   execute function private.handle_new_user();
 
+-- profiles.email is a copy of auth.users.email. Clients cannot write it.
+create or replace function private.sync_profile_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.profiles
+  set email = nullif(new.email, '')
+  where id = new.id;
+  return new;
+end;
+$$;
+
+revoke all on function private.sync_profile_email() from public;
+grant execute on function private.sync_profile_email() to supabase_auth_admin;
+
+create trigger on_auth_user_email_updated
+  after update of email on auth.users
+  for each row
+  when (old.email is distinct from new.email)
+  execute function private.sync_profile_email();
+
 create or replace function private.jobs_current_stage_same_job()
 returns trigger
 language plpgsql
@@ -200,18 +235,112 @@ end;
 $$;
 
 revoke all on function private.jobs_current_stage_same_job() from public;
-grant execute on function private.jobs_current_stage_same_job() to authenticated;
 
 create trigger jobs_current_stage_same_job
   before insert or update of current_stage_id on public.jobs
   for each row
   execute function private.jobs_current_stage_same_job();
 
+create or replace function private.jobs_set_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_by := (select auth.uid());
+    new.last_updated_at := now();
+  else
+    new.created_by := old.created_by;
+    new.last_updated_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.jobs_set_audit() from public;
+
+create trigger jobs_set_audit
+  before insert or update on public.jobs
+  for each row
+  execute function private.jobs_set_audit();
+
+create or replace function private.job_stages_set_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status = 'completed' then
+    new.completed_by := (select auth.uid());
+  else
+    new.completed_by := null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.job_stages_set_audit() from public;
+
+create trigger job_stages_set_audit
+  before insert or update on public.job_stages
+  for each row
+  execute function private.job_stages_set_audit();
+
+create or replace function private.client_invites_normalize_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.email := lower(new.email);
+  return new;
+end;
+$$;
+
+revoke all on function private.client_invites_normalize_email() from public;
+
+create trigger client_invites_normalize_email
+  before insert or update on public.client_invites
+  for each row
+  execute function private.client_invites_normalize_email();
+
+-- methodology_path must be the object name in the methodologies bucket.
+create or replace function private.jobs_delete_methodology_object()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.methodology_path is not null and old.methodology_path <> '' then
+    delete from storage.objects
+    where bucket_id = 'methodologies'
+      and name = old.methodology_path;
+  end if;
+  return old;
+end;
+$$;
+
+revoke all on function private.jobs_delete_methodology_object() from public;
+
+create trigger jobs_delete_methodology_object
+  after delete on public.jobs
+  for each row
+  execute function private.jobs_delete_methodology_object();
+
 alter table public.profiles enable row level security;
 alter table public.jobs enable row level security;
 alter table public.job_stages enable row level security;
 alter table public.client_invites enable row level security;
 
+-- FORCE RLS applies even to the table owner. These security definer
+-- triggers still work because Supabase's postgres role has BYPASSRLS.
+-- Confirm after supabase start:
+--   select rolbypassrls from pg_roles where rolname = 'postgres';
 alter table public.profiles force row level security;
 alter table public.jobs force row level security;
 alter table public.job_stages force row level security;
@@ -281,8 +410,36 @@ revoke all on table public.jobs from anon, authenticated;
 revoke all on table public.job_stages from anon, authenticated;
 revoke all on table public.client_invites from anon, authenticated;
 
-grant select, update on table public.profiles to authenticated;
-grant select, insert, update, delete on table public.job_stages to authenticated;
+grant select on table public.profiles to authenticated;
+grant update (full_name, phone) on table public.profiles to authenticated;
+
+grant select, delete on table public.job_stages to authenticated;
+grant insert (
+  id,
+  job_id,
+  sort_order,
+  name,
+  description,
+  estimated_duration,
+  is_hold_point,
+  hold_point_notes,
+  status,
+  completed_at,
+  completed_note,
+  created_at
+) on table public.job_stages to authenticated;
+grant update (
+  sort_order,
+  name,
+  description,
+  estimated_duration,
+  is_hold_point,
+  hold_point_notes,
+  status,
+  completed_at,
+  completed_note
+) on table public.job_stages to authenticated;
+
 grant select, insert, update, delete on table public.client_invites to authenticated;
 
 -- Column grants omit notes_internal. A table-level grant cannot be narrowed
@@ -314,8 +471,6 @@ grant insert (
   methodology_path,
   methodology_filename,
   current_stage_id,
-  last_updated_at,
-  created_by,
   created_at
 ) on table public.jobs to authenticated;
 
@@ -328,9 +483,7 @@ grant update (
   status,
   methodology_path,
   methodology_filename,
-  current_stage_id,
-  last_updated_at,
-  created_by
+  current_stage_id
 ) on table public.jobs to authenticated;
 
 grant delete on table public.jobs to authenticated;
@@ -342,6 +495,12 @@ grant select, insert, update, delete on table public.client_invites to service_r
 
 comment on column public.jobs.notes_internal is
   'Staff only. Not granted to anon or authenticated. Read and write it with the service role after an admin check.';
+
+comment on column public.profiles.email is
+  'Copy of auth.users.email, maintained by trigger. Not updatable by authenticated. Phase 3 must look users up in auth.users.';
+
+comment on column public.jobs.methodology_path is
+  'Object name in the methodologies bucket. Deleting the job deletes that object.';
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

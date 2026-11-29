@@ -30,6 +30,10 @@ Version 1 only. Do not build photos, WhatsApp, invoices, chat, SMS, or automatic
 - A client who can read a job can still see `methodology_path`. Storage policies block the download. Do not show the path or the file in the client UI.
 - Do not call OpenAI until Shef has just agreed to a paid test. Until then, parsing returns a labelled sample fixture and must say the stages are not from the uploaded file. Manual stage entry still works. Default model is `gpt-5-mini`, overridable with `OPENAI_MODEL`.
 - `private.is_admin()` and `private.owns_job()` read `profiles.role`. Never use `user_metadata` for authorization. Do not add the `private` schema to the Data API schemas in `supabase/config.toml`.
+- `private.is_admin()` also requires JWT `aal` = `aal2`. Staff without MFA go to `/portal/mfa`, not into `/portal/admin`.
+- `profiles.email` is a copy of `auth.users.email`, kept in sync by a trigger. Authenticated users can update only `full_name` and `phone`.
+- Phase 3 must look users up in `auth.users`, never `profiles.email`. Link an existing user only when `auth.users.email_confirmed_at` is not null.
+- Public signup is off. Users are invited. Email confirmation is on.
 - Sessions use Supabase auth cookies. Do not use browser local storage.
 - `SUPABASE_SERVICE_ROLE_KEY` and `OPENAI_API_KEY` stay in server-only modules. Never prefix them with `NEXT_PUBLIC_`. Do not read or write `.env.local`.
 
@@ -42,23 +46,19 @@ Done. Not applied to hosted Supabase.
 - `middleware.ts` refreshes a session only. If the public URL or anon key is missing, it leaves the request alone so the marketing site still renders.
 - Setup notes: `app/portal/README.md`. Env names: `.env.example`.
 
-There is no login page yet. The public homepage must keep its header, hero video, and footer.
+## Phase 2, already on this branch
 
-## Do this next, and only this: Phase 2
+Done. Not applied to hosted Supabase. Do not start Phase 3 until Shef asks.
 
-- Move `Header` and `Footer` out of `app/layout.tsx` into `app/(marketing)/layout.tsx`. Move `app/page.tsx` to `app/(marketing)/page.tsx`. The root layout keeps the font, metadata, `<html>`, and `<body>`. Public URLs stay the same.
-- Add `/portal/login`, `/portal/auth/callback`, `/portal/privacy`, and `/portal`.
-- `/portal` sends an admin to `/portal/admin` and a client to `/portal/jobs`.
-- Middleware and server checks send clients away from `/portal/admin`.
+- Marketing chrome lives in `app/(marketing)/`. Root layout keeps font, metadata, `<html>`, and `<body>`. Public URLs are unchanged.
+- `/portal/login`, `/portal/auth/callback`, `/portal/privacy`, `/portal`, `/portal/admin`, `/portal/jobs`, `/portal/mfa`.
+- `/portal` sends an aal2 admin to `/portal/admin`, an aal1 admin to `/portal/mfa`, and a client to `/portal/jobs`.
+- Middleware and `app/portal/admin/layout.tsx` keep clients out of `/portal/admin`.
 - Portal layout: white, black, accent `#FF6B35`, Inter, no marketing header or footer.
-- Privacy page: short POPIA notice. Responsible party is Shico Distributors CC. Data stored is name, email, and job progress (stages, dates, optional notes). Purpose is so the client can track their job. Access is limited to that client and Shico staff. Clients can ask to correct or delete their login.
-- Check in a browser: the public homepage still shows the logo, hero video, and footer; login and callback render; a client route toward `/portal/admin` is blocked.
-
-Do not apply the migration. Do not start Phase 3.
 
 ## Later phases, do not start yet
 
-3. Admin creates a job with a server-generated `job_number`, invites a client with `inviteUserByEmail`, and links `client_user_id` when they accept. If the email already has a user, link that user.
+3. Admin creates a job with a server-generated `job_number`, invites a client with `inviteUserByEmail`, and links `client_user_id` when they accept. Look the user up in `auth.users`, never `profiles.email`. If the email already has a user, link that user only when `email_confirmed_at` is not null.
 4. Direct-to-bucket upload, server-side PDF and DOCX text extract, mocked structured parse, stage editor, explicit publish.
 5. Client job list and job detail: progress, current stage, timeline, dates, and notes. No internal notes and no methodology file.
 6. Staff set a stage to `pending`, `in_progress`, or `completed`, with a completion date and an optional note of at most 280 characters. Usable on a phone.
