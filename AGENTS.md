@@ -30,7 +30,8 @@ Version 1 only. Do not build photos, WhatsApp, invoices, chat, SMS, or automatic
 - A client who can read a job can still see `methodology_path`. Storage policies block the download. Do not show the path or the file in the client UI.
 - Do not call OpenAI until Shef has just agreed to a paid test. Until then, parsing returns a labelled sample fixture and must say the stages are not from the uploaded file. Manual stage entry still works. Default model is `gpt-5-mini`, overridable with `OPENAI_MODEL`.
 - `private.is_admin()` and `private.owns_job()` read `profiles.role`. Never use `user_metadata` for authorization. Do not add the `private` schema to the Data API schemas in `supabase/config.toml`.
-- `private.is_admin()` also requires JWT `aal` = `aal2`. Staff without MFA go to `/portal/mfa`, not into `/portal/admin`.
+- `private.is_admin()` also requires JWT `aal` = `aal2`. Unverified TOTP factors grant nothing. `profiles.role` cannot be set to `admin` until that user has a verified TOTP factor. Staff without MFA go to `/portal/mfa`, not into `/portal/admin`.
+- Deleting a job is a server action: confirm admin on the server, remove the methodology object with the service-role client, then delete the `jobs` row. Do not delete from `storage.objects` in SQL.
 - `profiles.email` is a copy of `auth.users.email`, kept in sync by a trigger. Authenticated users can update only `full_name` and `phone`.
 - Phase 3 must look users up in `auth.users`, never `profiles.email`. Link an existing user only when `auth.users.email_confirmed_at` is not null.
 - Public signup is off. Users are invited. Email confirmation is on.

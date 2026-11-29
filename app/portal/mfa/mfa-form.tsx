@@ -95,7 +95,7 @@ export default function MfaForm() {
         return;
       }
 
-      window.location.assign("/portal/admin");
+      window.location.assign("/portal");
     } catch {
       setError("Could not verify that code.");
     }

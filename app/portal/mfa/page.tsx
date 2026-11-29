@@ -1,17 +1,12 @@
-import { redirect } from "next/navigation";
-import { requirePortalUser } from "@/lib/portal/auth";
+import { redirectPortalHome, requirePortalUser } from "@/lib/portal/auth";
 import { getSupabasePublicEnv } from "@/lib/supabase/public-env";
 import MfaForm from "./mfa-form";
 
 export default async function MfaPage() {
   const user = await requirePortalUser();
 
-  if (user.role !== "admin") {
-    redirect("/portal/jobs");
-  }
-
   if (user.aal === "aal2") {
-    redirect("/portal/admin");
+    redirectPortalHome(user);
   }
 
   const configured = Boolean(getSupabasePublicEnv());
@@ -23,7 +18,8 @@ export default async function MfaPage() {
         Authenticator app
       </h1>
       <p className="mb-8 text-base text-black/70">
-        Staff access needs a one-time code from your authenticator app.
+        Confirm a one-time code from your authenticator app. Staff are only
+        made admin after this step is verified.
       </p>
       {configured ? (
         <MfaForm />

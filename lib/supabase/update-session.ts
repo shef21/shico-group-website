@@ -12,8 +12,8 @@ import { readPortalUser, type PortalUser } from '@/lib/portal/role'
 import { getSupabasePublicEnv } from '@/lib/supabase/public-env'
 
 function copySessionCookies(from: NextResponse, to: NextResponse) {
-  from.cookies.getAll().forEach(({ name, value }) => {
-    to.cookies.set(name, value)
+  from.cookies.getAll().forEach((cookie) => {
+    to.cookies.set(cookie)
   })
 
   for (const header of ['cache-control', 'expires', 'pragma']) {
@@ -112,12 +112,12 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isMfaPath(pathname)) {
-    if (user.role !== 'admin') {
-      return redirectWithSession(request, supabaseResponse, '/portal/jobs')
-    }
-
     if (user.aal === 'aal2') {
-      return redirectWithSession(request, supabaseResponse, '/portal/admin')
+      return redirectWithSession(
+        request,
+        supabaseResponse,
+        portalDestination(user.role, user.aal),
+      )
     }
 
     return supabaseResponse

@@ -154,6 +154,21 @@ begin
     raise exception 'role cannot be set';
   end if;
 
+  if new.role = 'admin' then
+    if tg_op = 'INSERT'
+       or (tg_op = 'UPDATE' and old.role is distinct from 'admin') then
+      if not exists (
+        select 1
+        from auth.mfa_factors
+        where user_id = new.id
+          and factor_type = 'totp'
+          and status = 'verified'
+      ) then
+        raise exception 'admin requires verified TOTP';
+      end if;
+    end if;
+  end if;
+
   return new;
 end;
 $$;
@@ -307,30 +322,6 @@ create trigger client_invites_normalize_email
   before insert or update on public.client_invites
   for each row
   execute function private.client_invites_normalize_email();
-
--- methodology_path must be the object name in the methodologies bucket.
-create or replace function private.jobs_delete_methodology_object()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if old.methodology_path is not null and old.methodology_path <> '' then
-    delete from storage.objects
-    where bucket_id = 'methodologies'
-      and name = old.methodology_path;
-  end if;
-  return old;
-end;
-$$;
-
-revoke all on function private.jobs_delete_methodology_object() from public;
-
-create trigger jobs_delete_methodology_object
-  after delete on public.jobs
-  for each row
-  execute function private.jobs_delete_methodology_object();
 
 alter table public.profiles enable row level security;
 alter table public.jobs enable row level security;
@@ -500,7 +491,7 @@ comment on column public.profiles.email is
   'Copy of auth.users.email, maintained by trigger. Not updatable by authenticated. Phase 3 must look users up in auth.users.';
 
 comment on column public.jobs.methodology_path is
-  'Object name in the methodologies bucket. Deleting the job deletes that object.';
+  'Object name in the methodologies bucket. The admin job-delete server action removes this object with the service role, then deletes the jobs row. Do not delete from storage.objects in SQL.';
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

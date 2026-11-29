@@ -56,7 +56,9 @@ That must be `true`.
 
 ## First admin
 
-Do not use public signup. Invite the staff user from the Supabase dashboard so `auth.users` and the profile trigger create a row with role `client`. The user must confirm their email. Then, in the Supabase SQL editor, look them up in `auth.users`:
+Do not use public signup. Invite the staff user from the Supabase dashboard so `auth.users` and the profile trigger create a row with role `client`. The user must confirm their email, sign in, and verify TOTP at `/portal/mfa`. Unverified authenticator factors grant nothing, and `profiles.role` cannot be set to `admin` until TOTP is verified.
+
+Then, in the Supabase SQL editor, look them up in `auth.users`:
 
 ```sql
 update public.profiles
@@ -68,15 +70,13 @@ where id = (
 );
 ```
 
-Replace the email with the staff address. The SQL editor runs as postgres, so `auth.uid()` is null and the role lock allows this. A signed-in client cannot change `role`.
-
-Staff then sign in and complete TOTP at `/portal/mfa` before `/portal/admin` will accept them.
+Replace the email with the staff address. The SQL editor runs as postgres, so `auth.uid()` is null and the usual role lock allows this, but the verified-TOTP check still applies. A signed-in client cannot change `role`.
 
 ## Access rules
 
 - Clients can read only their own jobs when the status is `active` or `completed`, and the stages on those jobs. They cannot write.
 - `jobs.notes_internal` is not granted to `anon` or `authenticated`. Selecting it with the user key fails. Staff read and write it later through the service role, after a server-side admin check.
 - A client who can read a job can also read `methodology_path`. They still cannot download the file. The `methodologies` bucket is private, and only an admin can read, upload, or delete objects there.
-- `jobs.methodology_path` is the object name in that bucket. Deleting a job deletes that object.
+- `jobs.methodology_path` is the object name in that bucket. Do not delete from `storage.objects` in SQL. The admin job-delete server action (`deleteJob`) checks admin on the server, removes that object with the service-role client (`storage.from('methodologies').remove`), then deletes the `jobs` row.
 - Helper functions `private.is_admin()` and `private.owns_job(uuid)` read `profiles.role`. They do not read user metadata. `private.is_admin()` also requires JWT `aal` = `aal2`.
 - Phase 3 must look users up in `auth.users`, never `profiles.email`, and must not link a user unless `email_confirmed_at` is set.
