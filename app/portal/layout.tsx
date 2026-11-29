@@ -14,9 +14,9 @@ export default function PortalLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-black">
+    <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-white text-black">
       <header className="border-b border-black/10 bg-white">
-        <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-6">
+        <div className="mx-auto flex h-16 w-full min-w-0 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link href="/portal" className="text-base font-semibold tracking-tight">
             Client portal
           </Link>
@@ -28,7 +28,7 @@ export default function PortalLayout({
           </Link>
         </div>
       </header>
-      <main id="portal-main" className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+      <main id="portal-main" className="mx-auto w-full min-w-0 max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         {children}
       </main>
     </div>

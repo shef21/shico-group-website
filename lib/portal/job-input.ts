@@ -82,3 +82,46 @@ export const saveStagesSchema = z.object({
   job_id: jobIdSchema,
   stages: z.array(proposedStageSchema).max(40),
 })
+
+export const STAGE_PROGRESS_STATUSES = ['pending', 'in_progress', 'completed'] as const
+
+const isoDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const [year, month, day] = value.split('-').map(Number)
+    const date = new Date(Date.UTC(year, month - 1, day))
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    )
+  }, 'invalid date')
+
+export const updateStageProgressSchema = z
+  .object({
+    job_id: jobIdSchema,
+    stage_id: jobIdSchema,
+    status: z.enum(STAGE_PROGRESS_STATUSES),
+    completed_at: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => (value ? value : undefined)),
+    completed_note: z
+      .string()
+      .trim()
+      .max(280)
+      .optional()
+      .transform((value) => (value ? value : null)),
+  })
+  .superRefine((value, ctx) => {
+    if (value.status === 'completed' && !isoDateSchema.safeParse(value.completed_at).success) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['completed_at'],
+        message: 'completed date required',
+      })
+    }
+  })

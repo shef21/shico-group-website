@@ -243,6 +243,7 @@ export default function MethodologyPanel({
         </p>
       ) : null}
 
+      {isDraft ? (
       <form onSubmit={onSave} className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-xl font-semibold tracking-tight">Stages</h2>
@@ -366,11 +367,10 @@ export default function MethodologyPanel({
           Save stages
         </button>
         <p className="text-sm text-black/60">
-          {isDraft
-            ? "Saving keeps the job as a draft. Publish is the only way to make it active."
-            : "Stages can only be saved while the job is a draft."}
+          Saving keeps the job as a draft. Publish is the only way to make it active.
         </p>
       </form>
+      ) : null}
 
       {status === "draft" ? (
         <form action={publishJob} className="space-y-3">

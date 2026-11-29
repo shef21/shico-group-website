@@ -77,16 +77,20 @@ Done. Not applied to hosted Supabase.
 
 ## Phase 5, already on this branch
 
-Done. Not applied to hosted Supabase. Do not start Phase 6 until Shef asks.
+Done. Not applied to hosted Supabase.
 
 - `/portal/jobs` lists the signed-in client's own `active` and `completed` jobs. Drafts are not shown.
 - `/portal/jobs/[id]` shows progress, current stage, timeline, dates, and completed notes. Unknown or not-owned IDs return 404.
 - Client queries never select `notes_internal`, `methodology_path`, or `methodology_filename`. No signed URLs for clients.
 - Access is `private.owns_job()` plus server-side `client_user_id` and status checks.
 
-## Later phases, do not start yet
+## Phase 6, already on this branch
 
-6. Staff set a stage to `pending`, `in_progress`, or `completed`, with a completion date and an optional note of at most 280 characters. Usable on a phone.
+Done. Not applied to hosted Supabase.
+
+- Staff at aal2 update a stage on an `active` job to `pending`, `in_progress`, or `completed`, with a completion date and an optional client-visible note of at most 280 characters. Phone-first. Updates use the user cookie client so RLS applies.
+- This action does not create, delete, or reorder stages. It does not change job status to `completed`.
+- Clients see the new status, date, and note on `/portal/jobs/[id]`.
 
 ## Working rules
 

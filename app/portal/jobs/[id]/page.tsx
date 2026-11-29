@@ -36,10 +36,10 @@ export default async function ClientJobPage({
     null;
 
   return (
-    <section className="max-w-2xl">
+    <section className="w-full min-w-0 max-w-2xl overflow-x-hidden">
       <div className="mb-6 h-1 w-12 bg-accent" />
       <p className="mb-2 text-sm text-black/60">{job.job_number}</p>
-      <h1 className="mb-3 text-3xl font-bold tracking-tight">{job.title}</h1>
+        <h1 className="mb-3 break-words text-3xl font-bold tracking-tight">{job.title}</h1>
       <p className="mb-8 text-base text-black/70">
         {jobTypeLabel(job.job_type)}
         {job.site_name ? ` · ${job.site_name}` : ""} ·{" "}
@@ -76,7 +76,7 @@ export default async function ClientJobPage({
                   Stage {index + 1}
                   {isCurrent ? " · current" : ""}
                 </p>
-                <h2 className="text-lg font-semibold tracking-tight">{stage.name}</h2>
+                <h2 className="break-words text-lg font-semibold tracking-tight">{stage.name}</h2>
                 <p className="mt-1 text-sm text-black/70">{stageStatusLabel(stage.status)}</p>
                 {stage.description ? (
                   <p className="mt-3 text-base text-black/80">{stage.description}</p>

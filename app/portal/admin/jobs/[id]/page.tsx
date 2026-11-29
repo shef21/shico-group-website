@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { inviteClient } from "@/app/portal/admin/actions";
 import MethodologyPanel from "@/app/portal/admin/jobs/[id]/methodology-panel";
+import StageProgress, { type ProgressStage } from "@/app/portal/admin/jobs/[id]/stage-progress";
 import { jobIdSchema } from "@/lib/portal/job-input";
 import type { ProposedStage } from "@/lib/portal/mock-parse";
 import { createClient } from "@/lib/supabase/server";
@@ -23,12 +24,16 @@ type InviteRow = {
 };
 
 type StageRow = {
+  id: string;
   sort_order: number;
   name: string;
   description: string | null;
   estimated_duration: string | null;
   is_hold_point: boolean;
   hold_point_notes: string | null;
+  status: string;
+  completed_at: string | null;
+  completed_note: string | null;
 };
 
 const ERROR_COPY: Record<string, string> = {
@@ -37,6 +42,8 @@ const ERROR_COPY: Record<string, string> = {
   stages: "Could not save the stages.",
   "not-draft": "Stages can only be saved while the job is a draft.",
   publish: "Could not publish the job.",
+  progress: "Could not update the stage.",
+  "not-active": "Stage progress can only be updated on an active job.",
 };
 
 export default async function AdminJobPage({
@@ -44,7 +51,13 @@ export default async function AdminJobPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { error?: string; invited?: string; saved?: string; published?: string };
+  searchParams: {
+    error?: string;
+    invited?: string;
+    saved?: string;
+    published?: string;
+    progress?: string;
+  };
 }) {
   const parsedId = jobIdSchema.safeParse(params.id);
 
@@ -76,23 +89,34 @@ export default async function AdminJobPage({
   const latestInvite = ((invites ?? []) as InviteRow[])[0] ?? null;
   const { data: stageRows } = await supabase
     .from("job_stages")
-    .select("sort_order, name, description, estimated_duration, is_hold_point, hold_point_notes")
+    .select(
+      "id, sort_order, name, description, estimated_duration, is_hold_point, hold_point_notes, status, completed_at, completed_note",
+    )
     .eq("job_id", row.id)
     .order("sort_order", { ascending: true });
 
-  const stages: ProposedStage[] = ((stageRows ?? []) as StageRow[]).map((stage) => ({
+  const stageRowsTyped = (stageRows ?? []) as StageRow[];
+  const stages: ProposedStage[] = stageRowsTyped.map((stage) => ({
     name: stage.name,
     description: stage.description ?? "",
     estimated_duration: stage.estimated_duration,
     is_hold_point: stage.is_hold_point,
     hold_point_notes: stage.hold_point_notes,
   }));
+  const progressStages: ProgressStage[] = stageRowsTyped.map((stage) => ({
+    id: stage.id,
+    sort_order: stage.sort_order,
+    name: stage.name,
+    status: stage.status,
+    completed_at: stage.completed_at,
+    completed_note: stage.completed_note,
+  }));
 
   const errorCopy = searchParams.error ? ERROR_COPY[searchParams.error] ?? "Could not complete that request." : null;
   const hasFile = Boolean(row.methodology_path);
 
   return (
-    <section className="max-w-2xl space-y-10">
+    <section className="w-full min-w-0 max-w-2xl space-y-10 overflow-x-hidden">
       <div>
         <div className="mb-6 h-1 w-12 bg-accent" />
         <p className="mb-2 text-sm text-black/60">{row.job_number}</p>
@@ -119,6 +143,10 @@ export default async function AdminJobPage({
 
       {searchParams.published ? (
         <p className="border border-black/10 bg-black/[0.03] px-4 py-3 text-sm">Job published.</p>
+      ) : null}
+
+      {searchParams.progress ? (
+        <p className="border border-black/10 bg-black/[0.03] px-4 py-3 text-sm">Stage updated.</p>
       ) : null}
 
       {row.client_user_id ? (
@@ -164,6 +192,10 @@ export default async function AdminJobPage({
           ) : null}
         </form>
       )}
+
+      {row.status === "active" ? (
+        <StageProgress jobId={row.id} stages={progressStages} />
+      ) : null}
 
       <MethodologyPanel
         jobId={row.id}

@@ -4,7 +4,8 @@ Phase 1 added the database migration, Supabase clients, and session refresh.
 Phase 2 adds login, the auth callback, the privacy notice, role routing, and
 the staff MFA gate. Phase 3 adds admin job create and client invite. Phase 4
 adds methodology upload, mock parse, the stage editor, and publish. Phase 5
-adds the client job list and job detail.
+adds the client job list and job detail. Phase 6 adds staff stage progress
+updates on active jobs.
 
 The migration file is in the repo. It has not been applied to a hosted Supabase project.
 
@@ -87,6 +88,7 @@ Replace the email with the staff address. The SQL editor runs as postgres, so `a
 - Staff upload a methodology PDF from the admin browser straight into the private `methodologies` bucket (aal2 storage RLS). DOCX is rejected. Do not post the file through a Next.js route. The app cap is 10 MB. After upload the server downloads the object, checks `%PDF`, extracts text, and returns a labelled mock stage proposal. That proposal is not from a live model. Manual stage entry still works.
 - `saveStages` is allowed only while the job is `draft`. It does not delete stages or change status on published jobs. Publish is the only path from `draft` to `active`, and it requires at least one saved stage.
 - Clients open `/portal/jobs` and `/portal/jobs/[id]`. Those pages never select `notes_internal`, `methodology_path`, or `methodology_filename`, and they never mint signed URLs.
+- Staff update stage progress on an `active` job from the job page. Each save sets `pending`, `in_progress`, or `completed`. Completing a stage requires a date. The client-visible note is optional and at most 280 characters. That note is not `notes_internal`. The action uses the signed-in staff client so RLS applies. It does not create or delete stages, and it does not mark the job `completed`.
 - Staff can open the file through a signed URL that lasts two minutes. Do not show `methodology_path` in the client UI.
 - Helper functions `private.is_admin()` and `private.owns_job(uuid)` read `profiles.role`. They do not read user metadata. `private.is_admin()` also requires JWT `aal` = `aal2`.
 - Phase 3 must look users up in `auth.users`, never `profiles.email`, and must not link a user unless `email_confirmed_at` is set.

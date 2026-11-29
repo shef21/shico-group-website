@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { requireStaffAal2 } from '@/lib/portal/auth'
-import { jobIdSchema, saveStagesSchema } from '@/lib/portal/job-input'
+import { jobIdSchema, saveStagesSchema, updateStageProgressSchema } from '@/lib/portal/job-input'
 import { createClient } from '@/lib/supabase/server'
 
 export async function saveStages(input: unknown) {
@@ -149,4 +149,118 @@ export async function publishJob(formData: FormData) {
   }
 
   redirect(`/portal/admin/jobs/${jobId}?published=1`)
+}
+
+export async function updateStageProgress(formData: FormData) {
+  await requireStaffAal2()
+
+  const parsed = updateStageProgressSchema.safeParse({
+    job_id: formData.get('job_id'),
+    stage_id: formData.get('stage_id'),
+    status: formData.get('status'),
+    completed_at: formData.get('completed_at') || undefined,
+    completed_note: formData.get('completed_note') ?? undefined,
+  })
+
+  if (!parsed.success) {
+    const jobId = String(formData.get('job_id') ?? '')
+    const fallback = jobIdSchema.safeParse(jobId).success
+      ? `/portal/admin/jobs/${jobId}?error=progress`
+      : '/portal/admin?error=progress'
+    redirect(fallback)
+  }
+
+  const { job_id: jobId, stage_id: stageId, status } = parsed.data
+  const fail = `/portal/admin/jobs/${jobId}?error=progress`
+  const notActive = `/portal/admin/jobs/${jobId}?error=not-active`
+  const supabase = createClient()
+  const { data: job, error: jobError } = await supabase
+    .from('jobs')
+    .select('id, status')
+    .eq('id', jobId)
+    .maybeSingle()
+
+  if (jobError || !job) {
+    redirect(fail)
+  }
+
+  if ((job as { status?: string }).status !== 'active') {
+    redirect(notActive)
+  }
+
+  const { data: stage, error: stageError } = await supabase
+    .from('job_stages')
+    .select('id')
+    .eq('id', stageId)
+    .eq('job_id', jobId)
+    .maybeSingle()
+
+  if (stageError || !stage) {
+    redirect(fail)
+  }
+
+  let patch: {
+    status: typeof status
+    completed_at: string | null
+    completed_note: string | null
+  }
+
+  if (status === 'completed') {
+    const completedAt = parsed.data.completed_at
+
+    if (!completedAt) {
+      redirect(fail)
+    }
+
+    patch = {
+      status,
+      completed_at: completedAt,
+      completed_note: parsed.data.completed_note ?? null,
+    }
+  } else {
+    patch = {
+      status,
+      completed_at: null,
+      completed_note: null,
+    }
+  }
+
+  const { error: updateError } = await supabase
+    .from('job_stages')
+    .update(patch)
+    .eq('id', stageId)
+    .eq('job_id', jobId)
+
+  if (updateError) {
+    redirect(fail)
+  }
+
+  const { data: stages, error: listError } = await supabase
+    .from('job_stages')
+    .select('id, status, sort_order')
+    .eq('job_id', jobId)
+    .order('sort_order', { ascending: true })
+
+  if (listError || !stages) {
+    redirect(fail)
+  }
+
+  const rows = stages as Array<{ id: string; status: string }>
+  const current =
+    rows.find((row) => row.status === 'in_progress') ??
+    rows.find((row) => row.status === 'pending') ??
+    rows[rows.length - 1] ??
+    null
+
+  const { error: currentError } = await supabase
+    .from('jobs')
+    .update({ current_stage_id: current?.id ?? null })
+    .eq('id', jobId)
+    .eq('status', 'active')
+
+  if (currentError) {
+    redirect(fail)
+  }
+
+  redirect(`/portal/admin/jobs/${jobId}?progress=1`)
 }
