@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "crypto";
-import { MIN_DEVICE_API_KEY_LENGTH } from "./constants";
+import { DEVICE_API_KEY_HEADERS, MIN_DEVICE_API_KEY_LENGTH } from "./constants";
 
 /**
  * Timing-safe device key check.
@@ -23,4 +23,16 @@ export function readDeviceApiKeyHeader(
   if (!headerValue) return null;
   const trimmed = headerValue.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Header-only. Never read query strings or cookies for the device key.
+ * Accepts X-Ops-Device-Key (preferred) and x-device-api-key (Phase 1).
+ */
+export function readDeviceApiKeyFromHeaders(headers: Headers): string | null {
+  for (const name of DEVICE_API_KEY_HEADERS) {
+    const value = readDeviceApiKeyHeader(headers.get(name));
+    if (value) return value;
+  }
+  return null;
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { insertTeamAlert } from "./alerts";
 import { scanTextToQuote, summarizeExtractedText } from "./document-scan";
 import { extractDocumentText, needsOcr } from "./extract";
 import type { DocumentKind, OpsRateCardItem } from "./types";
@@ -73,6 +74,15 @@ export async function extractAndMaybeQuote(input: {
       .select()
       .single();
     quote = saved;
+    if (saved) {
+      await insertTeamAlert(input.db, {
+        companyId: input.companyId,
+        jobId: input.jobId,
+        message: `Draft quote from uploaded BOQ ready for review (${scan.totals.totalZar} incl. VAT).`,
+        severity: "info",
+        source: "quote",
+      });
+    }
   }
 
   const { data: document } = await input.db

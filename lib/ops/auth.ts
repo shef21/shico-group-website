@@ -2,7 +2,7 @@ import "server-only";
 
 import { SHICO_COMPANY_ID, UUID_RE } from "./constants";
 import { staffContextFromClaims, isCompanyIdSpoof, isRoleSpoof } from "./claims";
-import { readDeviceApiKeyHeader, verifyDeviceApiKey } from "./device-key";
+import { readDeviceApiKeyFromHeaders, verifyDeviceApiKey } from "./device-key";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/keys";
 import type { OpsAuthContext } from "./types";
@@ -60,7 +60,7 @@ export async function requireOpsRequest(
 
   if (!options.allowDeviceKey) return staff;
 
-  const provided = readDeviceApiKeyHeader(request.headers.get("x-device-api-key"));
+  const provided = readDeviceApiKeyFromHeaders(request.headers);
   const expected = process.env.OPS_DEVICE_API_KEY;
   if (!verifyDeviceApiKey(provided, expected)) {
     if (staff.status === 503) return staff;

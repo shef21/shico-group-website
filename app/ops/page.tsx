@@ -14,9 +14,8 @@ export default async function OpsHomePage() {
       </p>
       {!data.flags.supabase ? (
         <p className="mt-6 rounded-sm border border-amber-200 bg-amber-50 p-4">
-          Connect Supabase, run{" "}
-          <code className="font-mono text-sm">supabase/migrations/20261221120000_ops_phase1.sql</code>, then sign in as
-          staff.
+          Connect Supabase, apply the ops migrations in order (see{" "}
+          <code className="font-mono text-sm">docs/OPS_SETUP.md</code>), then sign in as staff.
         </p>
       ) : null}
       <div className="mt-8">

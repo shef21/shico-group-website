@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { METHODOLOGY_PDF_FILENAME, SAFETY_FILE_PDF_FILENAME } from "@/lib/ops/constants";
 import type { ComputedQuoteLine, OpsDocument, OpsQuote } from "@/lib/ops/types";
 import { formatZar } from "@/lib/ops/pricing";
 
@@ -27,7 +28,8 @@ export default function JobScanPanel({
   }, [quote]);
   const total = quote ? Number(quote.total_zar) : 0;
   const margin = quote ? Number(quote.markup_pct) : 0;
-  const hasMethodology = documents.some((d) => d.status === "generated");
+  const hasMethodology = documents.some((d) => d.original_filename === METHODOLOGY_PDF_FILENAME);
+  const hasSafetyFile = documents.some((d) => d.original_filename === SAFETY_FILE_PDF_FILENAME);
 
   async function uploadFile(file: File) {
     setBusy(true);
@@ -74,6 +76,24 @@ export default function JobScanPanel({
     utterance.rate = 1;
     window.speechSynthesis.speak(utterance);
     setSpeechHint(null);
+  }
+
+  async function generateSafetyFile() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/ops/jobs/${jobId}/safety-file`, { method: "POST" });
+      const data = (await res.json()) as { error?: string; document?: OpsDocument };
+      if (!res.ok) {
+        setError(data.error || "Could not generate safety file PDF.");
+        return;
+      }
+      if (data.document) setDocuments((prev) => [data.document!, ...prev]);
+    } catch {
+      setError("Could not generate safety file PDF.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function generateMethodology() {
@@ -192,6 +212,22 @@ export default function JobScanPanel({
             className="rounded-sm border border-black/20 px-5 py-3 font-semibold"
           >
             Download PDF
+          </a>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => void generateSafetyFile()}
+          disabled={busy}
+          className="rounded-sm bg-accent px-5 py-3 font-semibold text-white disabled:opacity-50"
+        >
+          Generate Safety File PDF
+        </button>
+        {hasSafetyFile ? (
+          <a
+            href={`/api/ops/jobs/${jobId}/safety-file`}
+            className="rounded-sm border border-black/20 px-5 py-3 font-semibold"
+          >
+            Download Safety File
           </a>
         ) : null}
       </div>

@@ -141,6 +141,8 @@ export type OpsQuote = {
   created_at: string;
 };
 
+export type AlertSource = "voice" | "quote" | "methodology" | "safety_file" | "manual";
+
 export type OpsAlert = {
   id: string;
   company_id: string;
@@ -149,6 +151,7 @@ export type OpsAlert = {
   message: string;
   severity: AlertSeverity;
   is_read: boolean;
+  source?: AlertSource;
   created_at: string;
 };
 

@@ -1,3 +1,4 @@
+import { insertTeamAlert } from "@/lib/ops/alerts";
 import { requireOpsRequest, rejectSpoofedAuthFields } from "@/lib/ops/auth";
 import { splitTranscriptIntoTabs } from "@/lib/ops/categorize";
 import { getOpsDb } from "@/lib/ops/db";
@@ -111,30 +112,31 @@ export async function POST(request: Request) {
     return jsonError(500, "Could not save the voice note.");
   }
 
-  if (route.status === "auto_filed" && transcript) {
-    const split = splitTranscriptIntoTabs(transcript);
-    if (split.entries.length > 0) {
-      await db.from("ops_job_entries").insert(
-        split.entries.map((entry) => ({
-          company_id: auth.context.companyId,
-          job_id: route.job.id,
-          voice_note_id: voiceNoteId,
-          category: entry.category,
-          title: entry.title,
-          content: entry.content,
-          metadata: {},
-        }))
-      );
-    }
-    if (split.alert) {
-      await db.from("ops_team_alerts").insert({
+  const split = transcript ? splitTranscriptIntoTabs(transcript) : { entries: [], alert: null };
+
+  if (route.status === "auto_filed" && transcript && split.entries.length > 0) {
+    await db.from("ops_job_entries").insert(
+      split.entries.map((entry) => ({
         company_id: auth.context.companyId,
         job_id: route.job.id,
         voice_note_id: voiceNoteId,
-        message: split.alert.message,
-        severity: split.alert.severity,
-      });
-    }
+        category: entry.category,
+        title: entry.title,
+        content: entry.content,
+        metadata: {},
+      }))
+    );
+  }
+
+  if (split.alert) {
+    await insertTeamAlert(db, {
+      companyId: auth.context.companyId,
+      jobId: note.job_id,
+      voiceNoteId,
+      message: split.alert.message,
+      severity: split.alert.severity,
+      source: "voice",
+    });
   }
 
   return jsonOk({

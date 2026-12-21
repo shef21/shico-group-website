@@ -1,4 +1,6 @@
+import { METHODOLOGY_PDF_FILENAME } from "@/lib/ops/constants";
 import { requireOpsStaff, rejectSpoofedAuthFields } from "@/lib/ops/auth";
+import { insertTeamAlert } from "@/lib/ops/alerts";
 import { getOpsDb } from "@/lib/ops/db";
 import { documentStorageKey } from "@/lib/ops/document-upload";
 import { attachmentDisposition, jsonError, jsonOk, isSameOrigin } from "@/lib/ops/http";
@@ -128,7 +130,7 @@ export async function POST(request: Request, { params }: Ctx) {
         id: fileId,
         company_id: auth.context.companyId,
         job_id: jobId,
-        original_filename: "Shico-Construction-Methodology.pdf",
+        original_filename: METHODOLOGY_PDF_FILENAME,
         storage_path: storagePath,
         mime_type: "application/pdf",
         byte_size: pdfBytes.length,
@@ -164,6 +166,14 @@ export async function POST(request: Request, { params }: Ctx) {
     return jsonError(500, "Could not save the methodology document.");
   }
 
+  await insertTeamAlert(db, {
+    companyId: auth.context.companyId,
+    jobId,
+    message: `Methodology PDF ready for review: ${job.title}.`,
+    severity: "info",
+    source: "methodology",
+  });
+
   return jsonOk(
     {
       document: docInsert.data,
@@ -187,7 +197,7 @@ export async function GET(_request: Request, { params }: Ctx) {
     .select("*")
     .eq("job_id", jobId)
     .eq("company_id", auth.context.companyId)
-    .eq("status", "generated")
+    .eq("original_filename", METHODOLOGY_PDF_FILENAME)
     .eq("mime_type", "application/pdf")
     .order("created_at", { ascending: false })
     .limit(1)

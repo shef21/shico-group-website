@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { METHODOLOGY_PDF_FILENAME, SAFETY_FILE_PDF_FILENAME } from "@/lib/ops/constants";
 import type { EntryCategory, OpsAlert, OpsDocument, OpsJobEntry, OpsQuote } from "@/lib/ops/types";
 import { formatZar } from "@/lib/ops/pricing";
 
@@ -11,7 +12,7 @@ const TABS: Array<{ id: EntryCategory | "quotes_tab"; label: string; phase?: str
   { id: "team_alerts", label: "Live Team Alerts" },
   { id: "quotes", label: "Quotes & Pricing" },
   { id: "methodology", label: "Methodology & Tender Docs" },
-  { id: "safety_file", label: "Safety File", phase: "Phase 3" },
+  { id: "safety_file", label: "Safety File" },
 ];
 
 export default function JobFolderTabs({
@@ -57,13 +58,13 @@ export default function JobFolderTabs({
 
       {tab === "methodology" ? (
         <ul className="mt-4 space-y-3">
-          {documents.filter((d) => d.status === "generated").length === 0 ? (
+          {documents.filter((d) => d.original_filename === METHODOLOGY_PDF_FILENAME).length === 0 ? (
             <li className="text-sm text-black/60">
               Use Generate Methodology PDF at the top of this page.
             </li>
           ) : null}
           {documents
-            .filter((d) => d.status === "generated")
+            .filter((d) => d.original_filename === METHODOLOGY_PDF_FILENAME)
             .map((doc) => (
               <li key={doc.id} className="border border-black/10 bg-white p-4">
                 <p className="font-semibold">{doc.original_filename}</p>
@@ -72,6 +73,29 @@ export default function JobFolderTabs({
                   className="mt-2 inline-block font-semibold text-accent"
                 >
                   Download PDF
+                </a>
+              </li>
+            ))}
+        </ul>
+      ) : null}
+
+      {tab === "safety_file" ? (
+        <ul className="mt-4 space-y-3">
+          {documents.filter((d) => d.original_filename === SAFETY_FILE_PDF_FILENAME).length === 0 ? (
+            <li className="text-sm text-black/60">
+              Use Generate Safety File PDF at the top of this page.
+            </li>
+          ) : null}
+          {documents
+            .filter((d) => d.original_filename === SAFETY_FILE_PDF_FILENAME)
+            .map((doc) => (
+              <li key={doc.id} className="border border-black/10 bg-white p-4">
+                <p className="font-semibold">{doc.original_filename}</p>
+                <a
+                  href={`/api/ops/jobs/${jobId}/safety-file`}
+                  className="mt-2 inline-block font-semibold text-accent"
+                >
+                  Download Safety File
                 </a>
               </li>
             ))}
@@ -113,7 +137,7 @@ export default function JobFolderTabs({
         </div>
       ) : null}
 
-      {tab !== "team_alerts" && tab !== "quotes" && tab !== "methodology" ? (
+      {tab !== "team_alerts" && tab !== "quotes" && tab !== "methodology" && tab !== "safety_file" ? (
         <ul className="mt-4 space-y-3">
           {entries.filter((e) => e.category === tab).length === 0 ? (
             <li className="text-sm text-black/60">Nothing filed here yet.</li>

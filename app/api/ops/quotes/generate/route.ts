@@ -1,3 +1,4 @@
+import { insertTeamAlert } from "@/lib/ops/alerts";
 import { requireOpsStaff, rejectSpoofedAuthFields } from "@/lib/ops/auth";
 import { getOpsDb } from "@/lib/ops/db";
 import { jsonError, jsonOk, isSameOrigin } from "@/lib/ops/http";
@@ -107,6 +108,14 @@ export async function POST(request: Request) {
     .single();
 
   if (error || !quote) return jsonError(500, "Could not save quote draft.");
+
+  await insertTeamAlert(db, {
+    companyId: auth.context.companyId,
+    jobId,
+    message: `Draft quote ready for review (${totals.totalZar} incl. VAT).`,
+    severity: "info",
+    source: "quote",
+  });
 
   return jsonOk({
     quote,

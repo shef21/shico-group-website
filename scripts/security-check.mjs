@@ -39,6 +39,8 @@ const clientForbiddenImports = [
   "@/lib/ops/page-data",
   "@/lib/ops/document-pipeline",
   "@/lib/ops/document-scan",
+  "@/lib/ops/alerts",
+  "@/lib/ops/safety-file-pdf",
 ];
 
 for (const file of files) {
@@ -79,17 +81,21 @@ for (const file of walkRoutes(apiDir)) {
   const source = readFileSync(file, "utf8");
   const rel = relative(root, file);
   const isVoice = rel.endsWith("app/api/ops/voice/route.ts");
+  const isDeviceVoice = rel.endsWith("app/api/ops/device/voice-upload/route.ts");
   if (!source.includes("requireOpsStaff") && !source.includes("requireOpsRequest")) {
     failures.push(`${rel}: missing staff/device auth helper`);
   }
-  if (isVoice && !source.includes("allowDeviceKey: true")) {
+  if ((isVoice || isDeviceVoice) && !source.includes("allowDeviceKey: true")) {
     failures.push(`${rel}: voice route must allow timing-safe device key auth`);
   }
   if (isVoice && !source.includes("assertAudioUpload")) {
     failures.push(`${rel}: voice route must validate audio MIME and size`);
   }
-  if (!isVoice && source.includes("allowDeviceKey: true")) {
-    failures.push(`${rel}: device key is only allowed on POST /api/ops/voice`);
+  if (!isVoice && !isDeviceVoice && source.includes("allowDeviceKey: true")) {
+    failures.push(`${rel}: device key is only allowed on voice upload routes`);
+  }
+  if (isDeviceVoice && source.includes("searchParams.get(\"key\")") && source.includes("verifyDeviceApiKey")) {
+    failures.push(`${rel}: device key must not be read from the query string`);
   }
   const isDocuments =
     rel.includes("app/api/ops/jobs/") && rel.includes("/documents/") && rel.endsWith("route.ts");

@@ -86,3 +86,8 @@ export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const MIN_DEVICE_API_KEY_LENGTH = 16;
+
+export const METHODOLOGY_PDF_FILENAME = "Shico-Construction-Methodology.pdf";
+export const SAFETY_FILE_PDF_FILENAME = "Shico-Site-Safety-File.pdf";
+
+export const DEVICE_API_KEY_HEADERS = ["x-ops-device-key", "x-device-api-key"] as const;
