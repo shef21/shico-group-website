@@ -1,6 +1,8 @@
 import type {
   ALERT_SEVERITIES,
   DOC_TYPES,
+  DOCUMENT_KINDS,
+  DOCUMENT_STATUSES,
   ENTRY_CATEGORIES,
   QUOTE_STATUSES,
   RATE_CARD_CATEGORIES,
@@ -148,4 +150,42 @@ export type OpsAlert = {
   severity: AlertSeverity;
   is_read: boolean;
   created_at: string;
+};
+
+export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
+
+export type ParsedBoqItem = {
+  description: string;
+  quantity: number;
+  unit: string;
+  unitPriceZar: number | null;
+  kind: LineKind;
+};
+
+export type OpsDocument = {
+  id: string;
+  company_id: string;
+  job_id: string;
+  original_filename: string;
+  storage_path: string;
+  mime_type: string;
+  byte_size: number;
+  extracted_text: string | null;
+  extracted_summary: string | null;
+  parsed_boq: ParsedBoqItem[];
+  status: DocumentStatus;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MethodologyJobInput = {
+  title: string;
+  clientName: string;
+  suburbOrSite: string;
+  scopeNotes: string[];
+  safetyNotes: string[];
+  boqLines: string[];
+  programmeNotes: string[];
 };

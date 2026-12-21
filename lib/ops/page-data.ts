@@ -2,7 +2,15 @@ import "server-only";
 
 import { requireOpsStaff } from "./auth";
 import { getOpsDb } from "./db";
-import type { OpsAlert, OpsJob, OpsJobEntry, OpsQuote, OpsRateCardItem, OpsVoiceNote } from "./types";
+import type {
+  OpsAlert,
+  OpsDocument,
+  OpsJob,
+  OpsJobEntry,
+  OpsQuote,
+  OpsRateCardItem,
+  OpsVoiceNote,
+} from "./types";
 import { isDeviceKeyConfigured, isOpenAiConfigured } from "./flags";
 import { isSupabaseConfigured } from "@/lib/supabase/keys";
 
@@ -66,10 +74,11 @@ export async function loadJobFolder(jobId: string) {
     .eq("company_id", auth.context.companyId)
     .maybeSingle();
   if (!job) return null;
-  const [entries, quotes, alerts] = await Promise.all([
+  const [entries, quotes, alerts, documents] = await Promise.all([
     db.from("ops_job_entries").select("*").eq("job_id", jobId).eq("company_id", auth.context.companyId).order("created_at", { ascending: false }),
     db.from("ops_quotes_and_docs").select("*").eq("job_id", jobId).eq("company_id", auth.context.companyId).order("created_at", { ascending: false }),
     db.from("ops_team_alerts").select("*").eq("job_id", jobId).eq("company_id", auth.context.companyId).order("created_at", { ascending: false }),
+    db.from("ops_documents").select("*").eq("job_id", jobId).eq("company_id", auth.context.companyId).order("created_at", { ascending: false }),
   ]);
   return {
     flags,
@@ -78,6 +87,7 @@ export async function loadJobFolder(jobId: string) {
     entries: (entries.data ?? []) as OpsJobEntry[],
     quotes: (quotes.data ?? []) as OpsQuote[],
     alerts: (alerts.data ?? []) as OpsAlert[],
+    documents: (documents.data ?? []) as OpsDocument[],
   };
 }
 

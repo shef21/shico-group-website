@@ -5,6 +5,52 @@ export const SA_VAT_RATE = 0.15;
 export const SA_VAT_PERCENT = 15;
 
 export const MAX_VOICE_BYTES = 25 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
+
+export const ALLOWED_DOCUMENT_MIME_TYPES = [
+  "application/pdf",
+  "text/csv",
+  "text/plain",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+] as const;
+
+export const DOCUMENT_KINDS = [
+  "pdf",
+  "csv",
+  "txt",
+  "docx",
+  "xlsx",
+  "jpeg",
+  "png",
+  "webp",
+] as const;
+
+export const DOCUMENT_STATUSES = [
+  "uploaded",
+  "extracting",
+  "extracted",
+  "quoted",
+  "failed",
+  "needs_ocr",
+  "generated",
+] as const;
+
+export const DOCUMENT_STORAGE_EXTS = [
+  "pdf",
+  "csv",
+  "txt",
+  "docx",
+  "xlsx",
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+] as const;
 
 export const ALLOWED_AUDIO_MIME_TYPES = [
   "audio/webm",

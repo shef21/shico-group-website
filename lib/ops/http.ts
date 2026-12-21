@@ -24,3 +24,9 @@ export function isSameOrigin(request: Request): boolean {
     return false;
   }
 }
+
+export function attachmentDisposition(filename: string): string {
+  const ascii = filename.replace(/[^\w.\- ()]/g, "_").replace(/["\r\n]/g, "").slice(0, 120);
+  const safe = ascii || "download";
+  return `attachment; filename="${safe}"`;
+}

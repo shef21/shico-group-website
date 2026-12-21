@@ -37,6 +37,8 @@ const clientForbiddenImports = [
   "@/lib/ops/db",
   "@/lib/supabase/service",
   "@/lib/ops/page-data",
+  "@/lib/ops/document-pipeline",
+  "@/lib/ops/document-scan",
 ];
 
 for (const file of files) {
@@ -88,6 +90,15 @@ for (const file of walkRoutes(apiDir)) {
   }
   if (!isVoice && source.includes("allowDeviceKey: true")) {
     failures.push(`${rel}: device key is only allowed on POST /api/ops/voice`);
+  }
+  const isDocuments =
+    rel.includes("app/api/ops/jobs/") && rel.includes("/documents/") && rel.endsWith("route.ts");
+  const isDocumentsCollection = rel.endsWith("app/api/ops/jobs/[jobId]/documents/route.ts");
+  if (isDocumentsCollection && !source.includes("assertDocumentUpload")) {
+    failures.push(`${rel}: document upload must validate MIME, magic bytes, and size`);
+  }
+  if (isDocuments && source.includes("allowDeviceKey")) {
+    failures.push(`${rel}: document routes are staff-only`);
   }
 }
 
